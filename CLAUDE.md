@@ -805,6 +805,8 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-11-29 ~7:25am ET: morning check only. Still **no report** (4th day; Mac off since Wed 9am ET). Only change: 2 cards moved to Skip
+  Sat ~9pm ET (by hand). Needs Rodrigo card posted; the waiting list is on the Nov 28 card.
 - 2026-11-28 ~7:25am ET, RESUME HERE: **Mac off since Wed Nov 25 ~9am ET** (no report Thu / Fri / Sat, no board change since).
   Fixes from the Nov 25 review, in code (2 tests; suite passes): (1) offers that went out wrong on 11-24: **Devon Mclean** got
   "$180,000" in the bullet AND "so we are offering $195,000" (an older read's reason) with $5,000 escrow instead of his "3k in escrow";

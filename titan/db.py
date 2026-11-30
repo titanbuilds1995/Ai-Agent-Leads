@@ -198,6 +198,13 @@ CREATE TABLE IF NOT EXISTS board_cards (
   gid TEXT PRIMARY KEY, name TEXT, section_gid TEXT, section_name TEXT, first_seen TEXT NOT NULL, last_seen TEXT NOT NULL,
   gone_at TEXT, gone_how TEXT
 );
+-- The live board (titan/activity.py): every column move on the house boards, read from Asana's own history, and who made it.
+CREATE TABLE IF NOT EXISTS card_moves (
+  story_gid TEXT PRIMARY KEY, card_gid TEXT NOT NULL, card_name TEXT, board TEXT, from_section TEXT, to_section TEXT,
+  at TEXT NOT NULL, mover TEXT NOT NULL DEFAULT 'him'
+);
+CREATE INDEX IF NOT EXISTS idx_card_moves_at ON card_moves(at);
+CREATE TABLE IF NOT EXISTS activity_kv (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS follow_ups (
   outreach_id INTEGER PRIMARY KEY, card_gid TEXT, body TEXT, created_at TEXT NOT NULL
 );

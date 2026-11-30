@@ -39,6 +39,20 @@ def serve(cfg, port: int = 8765, open_browser: bool = True) -> None:
                 self.end_headers()
                 self.wfile.write(body)
                 return
+            if self.path.startswith("/api/activity"):
+                from .activity import build as build_activity
+                with lock:
+                    conn = db.connect(cfg.db_path)
+                    try:
+                        body = json.dumps(build_activity(conn, cfg), default=str).encode()
+                    finally:
+                        conn.close()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if self.path.startswith("/api/health"):
                 self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers()
                 self.wfile.write(b'{"ok":true,"local":true}'); return

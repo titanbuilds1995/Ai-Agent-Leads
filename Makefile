@@ -1,5 +1,5 @@
 PY := .venv/bin/python
-.PHONY: comments-now deck deck-list medical medical-list product-clean product-clean-list condition-check condition-list deliverability verify-list buyers-contacts-email buyers-contacts buyers-status buyers-area buyers-build clean-board clean-board-list site-1031 om-strays om-links buyer-brief commercial-round commercial-sheets commercial commercial-sample commercial-offline follow-ups eod-report comps-loop comps-check claude-login claude-check approvals-now setup test init-db run-daily check-replies report status install-cron webhook gmail-auth gmail-test doctor dashboard sync-dashboard demo clean-demo
+.PHONY: live-board comments-now deck deck-list medical medical-list product-clean product-clean-list condition-check condition-list deliverability verify-list buyers-contacts-email buyers-contacts buyers-status buyers-area buyers-build clean-board clean-board-list site-1031 om-strays om-links buyer-brief commercial-round commercial-sheets commercial commercial-sample commercial-offline follow-ups eod-report comps-loop comps-check claude-login claude-check approvals-now setup test init-db run-daily check-replies report status install-cron webhook gmail-auth gmail-test doctor dashboard sync-dashboard demo clean-demo
 
 setup:            ## create venv + install deps (python3.11)
 	test -d .venv || uv venv --python 3.11 .venv || python3.11 -m venv .venv
@@ -46,6 +46,9 @@ gmail-test:       ## one test draft in the outreach mailbox, to itself (sends no
 
 dashboard:        ## open the dashboard in your browser from this machine (live, no password, no Vercel)
 	$(PY) -m titan.cli dashboard
+
+live-board:       ## the website's hourly live board now (card moves, approved, skipped, emails, offers) + today's hours printed here
+	$(PY) -m titan.cli live-board --print
 
 sync-dashboard:   ## push the dashboard snapshot to Vercel Blob now (also runs after every run-daily / check-replies / report)
 	$(PY) -m titan.cli sync-dashboard

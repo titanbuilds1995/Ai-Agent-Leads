@@ -846,12 +846,31 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   `card_format` key "slim:<gid>"). Kept: his comments, 📩 agent replies, 📤 what was sent, NUMBERS, 💬, 🏁. Asana's own "attached
   …" / "moved …" history lines cannot be deleted. **Rule for every session: when adding something to a card, take the thing it
   replaces off; never stack versions.**
+- **Live board on the website, hour by hour (Rodrigo, 2026-11-30: "a live board on Vercel … how many emails we've sent, how many we've
+  approved, how many we've skipped … how many offers … if a lead is moved, that means a lead has been worked on … tracked on an hourly
+  basis")**: `titan/activity.py`, page `dashboard/public/live.html` ("Live board" link on the dashboard, same password), API
+  `dashboard/api/activity.js`, blob `titan/activity.json`, `make live-board` (runs it now + prints today's hours), config
+  `report.live_board`. House boards only (Email Approvals + Warm Leads; 1031 mail is not counted). Per Eastern hour and per day (14 days):
+  emails sent (first / follow-ups and answers), approved (moves into Approved), skipped (moves into Skip / warm Closed), offers sent (an
+  email with an offer price), **leads worked on = distinct cards HE moved** (+ cards he deleted), replies in. Moves come from Asana's own
+  history into table `card_moves` (cards changed since the last look, 100 a pass). The engine and Rodrigo are the same Asana user, so
+  `Asana.move` writes every engine move to `data/engine_moves.jsonl` (gitignored); a move not in that log is his (before the log
+  existed: an engine comment within 20 s of the move = the engine's). Runs at the end of the comments pass (every 5 min), the approvals
+  round and check-replies; uploads only when a number changed (Blob operations are metered). The page refreshes every minute. Also: the
+  offer log now picks up an offer sent from a first-email card (`variant offer:*`), which it missed.
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
 - (none)
 
 ## Current status
+- 2026-11-30 ~3pm ET, RESUME HERE: **live board built** (Decisions → Live board on the website). Tested on fixtures (4 tests; suite
+  passes except the same 3 + test_webhook) and the page was screenshot-checked with sample numbers. NOT run live: the cloud has no
+  database, Asana token or Blob token. On branch `claude/clever-lamport-4mzmvz`: the Mac must pull it AND push it to the default
+  branch (Vercel deploys the page from there). Watch on the first `make live-board`: `tracked` (cards / moves / left; the first passes
+  read ~100 card histories each until `left` is 0), `uploaded: true`, and that `/live.html` opens with the dashboard password. Moves
+  made before the Mac pulled are split him / engine by a guess (engine comment within 20 s), so today's "by you" numbers are
+  approximate; exact from the pull on. Unverified: `head()` by pathname in `@vercel/blob` (falls back to `list()`).
 - 2026-11-30 ~11:05am ET (Mac), RESUME HERE: pulled the redraw + card slim-down (84239dd; CLAUDE.md conflicts twice, both notes
   kept). Tests pass, doctor 9 ok / 0 fail. First live `make comments-now`: `next_email_layout` redrawn 17 / skipped 3 (deleted cards,
   404) / failed 0; `card_slim` 120 cards, 76 pictures removed, 777 cards left (the 5-minute passes finish it). No "comment read

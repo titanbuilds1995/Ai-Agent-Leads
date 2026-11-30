@@ -32,7 +32,7 @@ def offer_price(body: str, list_price: int | None = None) -> int | None:
 def sync_offers(conn, cfg: Any = None) -> int:
     """Log every sent offer email that is not in the offer log yet. Returns how many were added."""
     rows = conn.execute("SELECT o.* FROM outreach o LEFT JOIN offers f ON f.outreach_id=o.id WHERE f.id IS NULL AND o.channel='email' "
-                        "AND o.status='sent' AND (o.kind LIKE 'reply%' OR o.kind LIKE 'offer%')").fetchall()
+                        "AND o.status='sent' AND (o.kind LIKE 'reply%' OR o.kind LIKE 'offer%' OR o.variant LIKE 'offer%')").fetchall()
     added = 0
     for r in rows:
         r = db.row_to_dict(r)

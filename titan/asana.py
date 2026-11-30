@@ -12,6 +12,7 @@ import requests
 
 log = logging.getLogger(__name__)
 API = "https://app.asana.com/api/1.0"
+MOVE_LOG: Path | None = None   # set by the CLI: every move the ENGINE makes is appended here, so titan/activity.py can tell his drags from ours
 BOT = "🤖"   # prefix on comments the engine writes, so Rodrigo's own comments can be told apart (same Asana user)
 
 
@@ -113,7 +114,7 @@ class Asana:
     def stories(self, task: str) -> list[dict[str, Any]]:
         """A card's full history: comments plus Asana's own "moved this task from X to Y" stories (section_changed)."""
         return self._req("GET", f"/tasks/{task}/stories", params={
-            "opt_fields": "type,resource_subtype,text,created_at,old_section.name,new_section.name"}) or []
+            "opt_fields": "type,resource_subtype,text,created_at,old_section.name,new_section.name,new_section.project"}) or []
 
     def task_state(self, task: str) -> dict[str, Any] | None:
         """The card, or None when it was deleted (Asana answers 404)."""
@@ -154,6 +155,15 @@ class Asana:
 
     def move(self, task: str, section: str) -> None:
         self._req("POST", f"/sections/{section}/addTask", json={"data": {"task": task}})
+        if MOVE_LOG is not None:
+            try:     # same Asana user as Rodrigo, so the engine's own moves are written down (never blocks a move)
+                import json
+                from datetime import datetime, timezone
+                MOVE_LOG.parent.mkdir(parents=True, exist_ok=True)
+                with MOVE_LOG.open("a") as f:
+                    f.write(json.dumps({"t": str(task), "s": str(section), "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}) + "\n")
+            except Exception:  # noqa: BLE001
+                pass
 
     def sections(self, project: str) -> list[dict[str, Any]]:
         return self._req("GET", f"/projects/{project}/sections", params={"opt_fields": "name"}) or []

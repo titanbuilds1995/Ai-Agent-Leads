@@ -345,6 +345,9 @@ def cmd_check_replies(cfg, args):
         res["catch_up"] = {"error": str(e)[:200]}
     from .dashboard_sync import sync as sync_dashboard
     res["dashboard"] = sync_dashboard(conn, cfg)
+    from .activity import sync as live_board
+    res["live_board"] = live_board(conn, cfg, _asana(cfg))     # the house boards' own client (asana above may be the 1031 wrapper)
+    conn.commit()
     print(json.dumps(res, indent=2))
 
 
@@ -426,6 +429,24 @@ def cmd_dashboard(cfg, args):
 def cmd_sync_dashboard(cfg, args):
     from .dashboard_sync import sync as sync_dashboard
     print(json.dumps(sync_dashboard(_open(cfg), cfg, include_connections=not args.fast), indent=2))
+
+
+def cmd_live_board(cfg, args):
+    """The live board now: read the card moves, rebuild the hourly numbers, upload. --print shows today's hours in the terminal."""
+    from .activity import sync as live_board
+    conn = _open(cfg)
+    res = live_board(conn, cfg, _asana(cfg), force=True)
+    conn.commit()
+    print(json.dumps(res, indent=2, default=str))
+    if args.print:
+        data = json.loads((cfg.path("reports") / "activity.json").read_text())
+        d = data["days"][-1]
+        print(f"\n{d['date']} (Eastern)   emails  approved  skipped  offers  worked  replies")
+        for h in d["hours"]:
+            if any(h[k] for k in ("emails", "approved", "skipped", "offers", "worked", "replies")):
+                print(f"  {h['h']:02d}:00            {h['emails']:>6}  {h['approved']:>8}  {h['skipped']:>7}  {h['offers']:>6}  {h['worked']:>6}  {h['replies']:>7}")
+        t = d["totals"]
+        print(f"  day              {t['emails']:>6}  {t['approved']:>8}  {t['skipped']:>7}  {t['offers']:>6}  {t['worked']:>6}  {t['replies']:>7}")
 
 
 def cmd_mls_shortlist(cfg, args):
@@ -711,6 +732,9 @@ def cmd_comments(cfg, args):
         stage("card_files", lambda: pull_card_files(conn, cfg, casana, c["llm"]))   # files first, same order as the full round
         stage("om_notes", lambda: handle_notes(conn, cfg, casana, c["llm"]))
         conn.commit()
+    from .activity import sync as live_board
+    stage("live_board", lambda: live_board(conn, cfg, asana))   # 2026-11-30: the website's hourly board (moves, approved, skipped, emails, offers)
+    conn.commit()
     print(json.dumps(out, default=str))
 
 
@@ -809,6 +833,8 @@ def cmd_approvals(cfg, args):
     stage("lead_board", lambda: lead_board(conn, cfg, asana))    # Answered column + WHERE WE STAND on each answered lead
     from .dashboard_sync import sync as sync_dashboard
     stage("dashboard", lambda: sync_dashboard(conn, cfg))          # the website's Board (card counts, sent, replies) stays current every tick
+    from .activity import sync as live_board
+    stage("live_board", lambda: live_board(conn, cfg, asana))      # 2026-11-30: the hourly live board, right after the sends
     from .llm import login_problem
     problem = login_problem(cfg, getattr(c["llm"], "last_error", None))
     if problem:                                # cron is logged out: one card in Needs Rodrigo with the exact fix
@@ -1276,6 +1302,8 @@ def main(argv: list[str] | None = None) -> int:
     eod.add_argument("--no-email", action="store_true")
     eod.add_argument("--print", action="store_true", help="print the text version only (sends nothing, records nothing)")
     sub.add_parser("status")
+    lb = sub.add_parser("live-board", help="the website's hourly board now: read card moves, rebuild, upload")
+    lb.add_argument("--print", action="store_true", help="also print today's hours here")
     ic = sub.add_parser("install-cron")
     ic.add_argument("--dry-run", action="store_true")
     wh = sub.add_parser("webhook")
@@ -1393,8 +1421,10 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     cfg = config.load(args.config) if args.config else config.load()
     setup_logging(cfg.path("logs"))
+    from . import asana as asana_mod
+    asana_mod.MOVE_LOG = cfg.root / "data" / "engine_moves.jsonl"   # the engine's own card moves, so the live board can tell his drags from ours
     {"init-db": cmd_init_db, "run-daily": cmd_run_daily, "check-replies": cmd_check_replies, "report": cmd_report, "status": cmd_status,
-     "install-cron": cmd_install_cron, "webhook": cmd_webhook, "gmail-auth": cmd_gmail_auth, "gmail-test": cmd_gmail_test, "doctor": cmd_doctor, "sync-dashboard": cmd_sync_dashboard, "dashboard": cmd_dashboard, "mls-shortlist": cmd_mls_shortlist, "scrape-test": cmd_scrape_test, "approve-offer": cmd_approve_offer, "review-queue": cmd_review_queue, "offers": cmd_offers, "score-test": cmd_score_test, "approvals": cmd_approvals, "comments": cmd_comments, "ladder": cmd_ladder, "rewrite-pending": cmd_rewrite_pending, "test-email": cmd_test_email, "claude-login": cmd_claude_login, "comps-loop": cmd_comps_loop, "learn-loop": cmd_learn_loop, "backup-lane": cmd_backup_lane, "clean-board": cmd_clean_board, "product-clean": cmd_product_clean, "condition-check": cmd_condition_check, "end-of-day": cmd_end_of_day, "catch-up": cmd_catch_up, "follow-ups": cmd_follow_ups, "commercial": cmd_commercial, "commercial-sheets": cmd_commercial_sheets, "buyer-brief": cmd_buyer_brief, "commercial-site": cmd_commercial_site, "commercial-blast": cmd_commercial_blast, "commercial-medical": cmd_commercial_medical, "commercial-deck": cmd_commercial_deck, "books-review": cmd_books_review, "om-strays": cmd_om_strays, "om-links": cmd_om_links, "deliverability": cmd_deliverability}[args.cmd](cfg, args)
+     "install-cron": cmd_install_cron, "webhook": cmd_webhook, "gmail-auth": cmd_gmail_auth, "gmail-test": cmd_gmail_test, "doctor": cmd_doctor, "sync-dashboard": cmd_sync_dashboard, "live-board": cmd_live_board, "dashboard": cmd_dashboard, "mls-shortlist": cmd_mls_shortlist, "scrape-test": cmd_scrape_test, "approve-offer": cmd_approve_offer, "review-queue": cmd_review_queue, "offers": cmd_offers, "score-test": cmd_score_test, "approvals": cmd_approvals, "comments": cmd_comments, "ladder": cmd_ladder, "rewrite-pending": cmd_rewrite_pending, "test-email": cmd_test_email, "claude-login": cmd_claude_login, "comps-loop": cmd_comps_loop, "learn-loop": cmd_learn_loop, "backup-lane": cmd_backup_lane, "clean-board": cmd_clean_board, "product-clean": cmd_product_clean, "condition-check": cmd_condition_check, "end-of-day": cmd_end_of_day, "catch-up": cmd_catch_up, "follow-ups": cmd_follow_ups, "commercial": cmd_commercial, "commercial-sheets": cmd_commercial_sheets, "buyer-brief": cmd_buyer_brief, "commercial-site": cmd_commercial_site, "commercial-blast": cmd_commercial_blast, "commercial-medical": cmd_commercial_medical, "commercial-deck": cmd_commercial_deck, "books-review": cmd_books_review, "om-strays": cmd_om_strays, "om-links": cmd_om_links, "deliverability": cmd_deliverability}[args.cmd](cfg, args)
     return 0
 
 

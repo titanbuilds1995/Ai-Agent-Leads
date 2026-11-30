@@ -25,3 +25,5 @@ data/commercial_queue/
 reports/learning/
 data/learned_prefs.json
 reports/buyers/
+reports/activity.json
+data/engine_moves.jsonl

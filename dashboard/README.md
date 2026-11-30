@@ -54,3 +54,10 @@ password (everything: score, offer anchor, cooked-books reasons, broker phone an
 `/1031.html?k=<DEALS_SHARE_KEY>` (only the investor columns, no internal numbers). Add `DEALS_SHARE_KEY` to the Vercel project's
 environment variables (any long random string, the same value as in the engine's `.env`) and redeploy.
 
+
+## Live board (`/live.html`)
+
+The day hour by hour for the house leads: leads worked on (cards Rodrigo moved), emails sent, approved, skipped, offers sent,
+replies in; the last 14 days; a feed of what just happened. Fed by `titan/activity.json` in the same Blob store, uploaded by
+`titan/activity.py` every few minutes while the Mac is on (only when a number changed). Same password as the dashboard.
+`make live-board` on the Mac runs it now. Locally: `make dashboard`, then http://127.0.0.1:8765/live.html.

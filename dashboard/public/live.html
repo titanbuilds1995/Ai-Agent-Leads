@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Titan · Live Board</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&family=Archivo:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/live.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">T</span><div><h1>Titan <b>Live Board</b></h1><div class="sub" id="sub">connecting…</div></div></div>
+  <nav class="tabs"><a class="navlink" href="/">Lead engine</a><a class="navlink" href="/1031.html">1031 Deals</a></nav>
+  <div class="right"><span class="pill ok" id="livepill" hidden>live</span><button id="refresh" class="ghost" title="refresh now">Refresh</button><button id="logout" class="ghost" title="sign out">Sign out</button></div>
+</header>
+<main id="main">
+  <section id="gate" class="gate" hidden>
+    <form id="loginform" class="card">
+      <h2>Sign in</h2>
+      <p class="muted">The dashboard password set on the Vercel project.</p>
+      <input id="pw" type="password" placeholder="password" autocomplete="current-password">
+      <button type="submit">Open the live board</button>
+      <p id="loginerr" class="err" hidden></p>
+    </form>
+  </section>
+  <section id="board" class="tab" hidden></section>
+</main>
+<script src="/live.js"></script>
+</body>
+</html>

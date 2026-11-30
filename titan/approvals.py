@@ -460,7 +460,7 @@ def _hold_reply(asana: Asana, reply: tuple[dict[str, Any], str], a: dict[str, An
         asana.comment(rt["gid"], f"Held: {why}. Nothing sends from Needs Revision; drag it to Approved again when you're ready.")
 
 
-HOLD_WORDS_RE = re.compile(r"\b(?:don'?t send|do not send|hold(?: it| this| off)?|wait|not yet|stop|pause|hold on)\b", re.I)
+HOLD_WORDS_RE = re.compile(r"\b(?:don'?t send|do not send|hold(?: it| this| off)?|wait|not yet|stop(?! (?:\w+ ){0,2}\w+ing\b)|pause|hold on)\b", re.I)
 
 
 def lead_card_comment(conn, cfg: Any, asana: Asana, llm, t: dict[str, Any], where: str, card: dict[str, Any], feedback: list[str],

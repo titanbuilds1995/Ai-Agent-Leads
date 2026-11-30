@@ -70,7 +70,7 @@ def test_approve_flag_puts_cards_in_approved(loaded, cfg, tmp_path, monkeypatch)
 def test_validator_and_claude_path(cfg):
     props = [{"street": "671 SW 10th St", "city": "Florida City", "photos_count": 19}]
     sig = signature(cfg)
-    good = "Good morning Veronica,\n\nCharles with Titan Realty Investments. I emailed you last week about SW 10th St and wanted to check back.\n\nIs the seller still open to a conversation on it?\n\n" + sig
+    good = "Good morning Veronica,\n\nCharles with Titan Realty Investments. I sent you an email a while back about SW 10th St and I'm following up. I see it's still active.\n\nIs the seller still open to a conversation on it?\n\n" + sig
     assert validate_follow_up(good, props) == []
     assert validate_follow_up("Hey Veronica,\n\nJust following up on SW 10th St. We could do $200k.\n\n" + sig, props)
     assert validate_follow_up(good.replace("open to a conversation on it", "flexible, and how much work does it need"), props)
@@ -127,7 +127,7 @@ def test_sequence_three_steps_spaced_then_stops(loaded, cfg, tmp_path, monkeypat
         _age_sends(loaded, 7)
     assert oid not in {c["outreach"]["id"] for c in candidates(loaded, cfg, asana)}       # three follow-ups, then done
     assert len(set(bodies)) == 3 and "last note" in bodies[2]
-    assert "a few weeks ago" in bodies[0] and not any("last week" in b for b in bodies)   # first email was 20 days ago
+    assert "a while back" in bodies[0] and not any("last week" in b or "weeks ago" in b for b in bodies)   # never says when
 
 
 def test_sequence_stops_on_answer_and_for_houses_no_longer_for_sale(loaded, cfg, tmp_path, monkeypatch):
@@ -166,7 +166,7 @@ def test_second_reader_hold_keeps_it_in_needs_me(loaded, cfg, tmp_path, monkeypa
         def structured(self, purpose, *a, **k):
             if purpose == "second_read":
                 return {"verdict": "HOLD", "problems": ["x"], "fix": "", "why": "test hold"}
-            return {"body": "Good morning Ann,\n\nCharles with Titan Realty Investments. I emailed you the other day about your listing "
+            return {"body": "Good morning Ann,\n\nCharles with Titan Realty Investments. I sent you an email a while back about your listing "
                             "and wanted to check back.\n\nIs the seller still open to a conversation on it?\n\n" + sig}
     out = post_follow_ups(loaded, cfg, asana, LLM(), approve=True, limit=1)
     assert out["posted"] == 1 and out["needs_me"] == 1 and asana.where[out["cards"][0]["card"]] == asana.ensure_section(None, "Needs Me")
@@ -185,3 +185,18 @@ def test_blast_held_on_its_own_switch(conn, cfg):
     from titan.commercial.blast import send_queue
     cfg.raw.setdefault("commercial", {}).setdefault("outreach", {})["blast_paused"] = True
     assert send_queue(conn, cfg, FakeGmail(), room=10)["sent"] == 0
+
+
+def test_follow_up_never_says_when_and_stop_doing_is_a_rewrite():
+    """Rodrigo, 2026-11-30 (Derrick Grant): no date / 'last week' in a follow-up; 'stop doing X ... remake the email' is a rewrite, not a hold."""
+    from titan import approvals, comment_router as cr
+    from titan.follow_up import WHEN_RE, when_phrase
+    assert when_phrase("2026-11-19T22:51:00Z") == "a while back"
+    for bad in ("My first email went out last week, on 2026-11-19.", "I emailed you the other day", "I wrote you a few weeks ago",
+                "I emailed on Thursday", "I emailed you Nov 19"):
+        assert WHEN_RE.search(bad), bad
+    assert not WHEN_RE.search("I sent you an email a while back about 11041 SW 166th Ter and I'm following up. I see it's still active.")
+    t = ("Hey what what we need to stop doing is uh mentioning uh when our first email was sent out and uh just send a follow-up like "
+         "hey we sent you an email a while back so remake the email and show it to me")
+    assert cr.classify([t]) == {"rewrite"} and not approvals.HOLD_WORDS_RE.search(t)
+    assert approvals.HOLD_WORDS_RE.search("stop") and approvals.HOLD_WORDS_RE.search("stop, don't send this")

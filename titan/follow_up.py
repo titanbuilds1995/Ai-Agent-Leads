@@ -37,8 +37,11 @@ got no answer. Write the short follow-up that goes in the same email thread. Pla
 Rules (Rodrigo's, all hard):
 - Line 1 is exactly "Good morning {first}," then a blank line.
 - This is follow-up {step} of 3 to an agent who has not answered anything yet. {step_note}
-- Say when the first email went exactly as "first_email_went_out" puts it (never "last week" for an older one).
-- Never repeat or summarize an earlier email, never say "just following up", "bumping this" or "circling back".
+- NEVER say when an earlier email went out (Rodrigo, 2026-11-30): no date, no weekday, no "last week", "the other day",
+  "a few weeks ago", "N days ago". The only wording allowed is "a while back": "I sent you an email a while back about <street>
+  and I'm following up. I see it's still active." The house was checked today and is still for sale, so you may say you see it is
+  still active.
+- Never repeat or summarize an earlier email, never say "bumping this" or "circling back".
 - ONE easy question only, and never one already asked in the first email or an earlier follow-up (they are in the input).
 - NO price, number, range, percentage, "offer" or dollar figure. Never say we are the buyer or investors ("we buy", "we're
   investors", "serious buyers", "genuinely interested"). Never tell them what doesn't scare or bother us; no "curious", "honestly",
@@ -54,9 +57,10 @@ Rules (Rodrigo's, all hard):
 Return JSON: body (the follow-up, signature included)."""
 
 STEP_NOTES = {
-    1: 'One short sentence: Charles with Titan Realty Investments, you emailed about the house the other day (name the street) and '
-       'wanted to check back. Then the question: is the seller still open to a conversation on it (or another easy one).',
-    2: 'Charles again, about the house (name the street). A different easy question from every earlier email, about '
+    1: 'Charles with Titan Realty Investments, you sent an email a while back about the house (name the street), you are following up '
+       'and you see it is still active. Then the question: is the seller still open to a conversation on it (or another easy one).',
+    2: 'Charles again with Titan Realty Investments: you sent an email a while back about the house (name the street), you are '
+       'following up and you see it is still active. A different easy question from every earlier email, about '
        'something the photos cannot show (is the seller living there or is it vacant, is there a reason it has sat), never a call '
        'if an earlier email already asked for one.',
     3: 'The last note (say it is the last one from you on this house, plainly, no guilt). Leave the door open: if the seller\'s plans '
@@ -65,30 +69,36 @@ STEP_NOTES = {
 }
 
 SEQ_TEMPLATES = {
-    2: ["Good morning {first},\n\nCharles again with Titan Realty Investments, about {street}.\n\n"
+    2: ["Good morning {first},\n\nCharles again with Titan Realty Investments. I sent you an email {when} about {street} and I'm "
+        "following up. I see it's still active.\n\n"
         "Is the seller still living in the house, or is it vacant right now?"],
     3: ["Good morning {first},\n\nThis is my last note on {street}. If the seller's plans change, we would still like a look, "
         "and the same goes for anything else you have listed in {city}.\n\nIs it worth me checking back with you in a few weeks?"],
 }
 
 TEMPLATES = [
-    "Good morning {first},\n\nCharles with Titan Realty Investments. I emailed you {when} about {street} and wanted to check back.\n\n"
+    "Good morning {first},\n\nCharles with Titan Realty Investments. I sent you an email {when} about {street} and I'm following up. I see it's still active.\n\n"
     "Is the seller still open to a conversation on it?",
-    "Good morning {first},\n\nCharles with Titan Realty Investments. I emailed you {when} about {street} and wanted to check back.\n\n"
+    "Good morning {first},\n\nCharles with Titan Realty Investments. I sent you an email {when} about {street} and I'm following up. I see it's still active.\n\n"
     "Is the seller willing to negotiate on price, or are they holding firm for now?",
-    "Good morning {first},\n\nCharles with Titan Realty Investments. I reached out about {street} {when}.\n\n"
+    "Good morning {first},\n\nCharles with Titan Realty Investments. I sent you an email {when} about {street} and I'm following up. I see it's still active.\n\n"
     "Is there a good time this week for a quick call about it?",
 ]
 
 
-def when_phrase(sent_at: str | None) -> str:
-    """How long ago the first email went, in words that stay true ("last week" was wrong for a first email sent a month ago)."""
-    from datetime import datetime
-    try:
-        days = (now_utc() - datetime.fromisoformat(str(sent_at).replace("Z", "+00:00"))).days
-    except Exception:  # noqa: BLE001
-        return "a little while ago"
-    return "the other day" if days <= 7 else "last week" if days <= 13 else "a few weeks ago"
+# Rodrigo, 2026-11-30 (Derrick Grant: "stop mentioning when our first email was sent out ... just send a follow-up like hey we sent
+# you an email a while back and we're just following up, we see that it's still active ... a rule for all of the files moving
+# forward"): a follow-up never says WHEN. The dated version ("went out last week, on 2026-11-19") read like a machine and the
+# second reader kept objecting to the timeline.
+WHEN_RE = re.compile(r"\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}(?:/\d{2,4})?|last (?:week|month|night)|the other day|yesterday|earlier this (?:week|month)|"
+                     r"(?:a few|a couple(?: of)?|several|two|three|four|\d+) (?:days?|weeks?|months?) (?:ago|back)|a (?:week|month) ago|"
+                     r"(?:on|last) (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|"
+                     r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?)\b", re.I)
+
+
+def when_phrase(sent_at: str | None = None) -> str:
+    """Always "a while back": his wording, true whenever the first email went, and never a date."""
+    return "a while back"
 
 
 def _real_reply(conn, agent_id: int, since: str) -> bool:
@@ -197,8 +207,11 @@ def validate_follow_up(body: str, props: list[dict[str, Any]]) -> list[str]:
     problems = validate_reply(body, props)
     if not re.match(r"^Good morning [^\n,]{1,40},\n\n", body):
         problems.append("must open with 'Good morning <name>,' on its own line")
-    if re.search(r"\b(just )?(following up|bumping|circling back|touching base)\b", body, re.I):
-        problems.append("filler ('following up', 'bumping', 'circling back')")
+    if re.search(r"\b(bumping|circling back|touching base)\b", body, re.I):
+        problems.append("filler ('bumping', 'circling back')")
+    ours = body.split("\nBest regards", 1)[0]
+    if WHEN_RE.search(ours):
+        problems.append("says when an earlier email went out (say only 'a while back', never a date or 'last week')")
     return problems
 
 
@@ -216,7 +229,7 @@ def write_follow_up(llm, cfg: Any, agent: dict[str, Any], props: list[dict[str, 
         system = FOLLOW_UP_SYSTEM.format(sender=op["sender_name"].split()[0], company=op["company"], first=first, step=step,
                                          step_note=STEP_NOTES.get(step, STEP_NOTES[1]), voice=voice_text(cfg), learned=learned_block(cfg))
         payload = {"agent_first_name": first, "first_email_we_sent": first_email,
-                   "first_email_went_out": when_phrase(sent_at) + (f" ({sent_at[:10]})" if sent_at else ""), "earlier_follow_ups_we_sent": earlier or [],
+                   "earlier_follow_ups_we_sent": earlier or [],
                    "properties": props, "may_ask_how_much_work": may_ask_how_much_work(props), "signature_block": sig}
         if pushback:
             payload["second_reader_pushback"] = pushback
@@ -245,7 +258,10 @@ def _case(agent: dict[str, Any], props: list[dict[str, Any]], row: dict[str, Any
                       "this_email": f"follow-up {step} of 3 in the same thread", "properties": props},
             "instruction": ("Rodrigo asked for a short follow-up sequence (three emails over about two weeks) to listing agents who never "
                             "answered, only while the house is still for sale. Check that this follow-up does not repeat a question already "
-                            "asked above, does not claim anything we cannot know, and fits where the thread stands.")}
+                            "asked above, does not claim anything we cannot know, and fits where the thread stands. His wording for every "
+                            "follow-up is 'I sent you an email a while back about <street> and I'm following up. I see it's still "
+                            "active.': never object to 'a while back' or to 'following up', and it must never give a date or say "
+                            "when an earlier email went.")}
 
 
 def _check_status(conn, props_full: list[dict[str, Any]], lookup) -> tuple[str, list[tuple[dict[str, Any], str]]]:

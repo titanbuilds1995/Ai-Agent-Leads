@@ -799,12 +799,27 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   "offer unchanged" comment (number / terms change via "offer N …", wording via "Answer with: …"). **Contact guard + our own records**:
   the 24-hour hold ("they have not answered since") is skipped when the database shows the agent answered after our last email
   (`answered_since_our_last`; Alberto's Yahoo reply landed outside the Gmail thread, so Gmail's thread looked unanswered).
+- **A follow-up never says WHEN the earlier email went (Rodrigo, 2026-11-30, Derrick Grant: "stop mentioning when our first email was
+  sent out … just send a follow-up like hey we sent you an email a while back and we're just following up, we see that it's still
+  active … a rule for all of the files moving forward")**: every follow-up in the sequence says "I sent you an email a while back
+  about <street> and I'm following up. I see it's still active.", then one easy question. No date, weekday, "last week", "the other
+  day", "N weeks ago" (`follow_up.WHEN_RE` in `validate_follow_up`; `when_phrase` always "a while back"; templates, step notes and
+  the second reader's brief rewritten). "following up" is now allowed (his wording; supersedes the older "never just following up").
+  **Why his comment was ignored:** the word "stop" ("what we need to stop doing is mentioning…") was read as a hold ("Held … text
+  unchanged"). Now "stop doing / saying / mentioning …", "remake", "redo", "redraft" are a rewrite (`comment_router.CHANGE_RE`), and
+  "stop" + a verb is not a hold (`approvals.HOLD_WORDS_RE`). The card comments are NOT a live chat: the Mac reads them every 5 minutes
+  (8am–7pm ET) and sorts each by keywords before Claude reads it.
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
 - (none)
 
 ## Current status
+- 2026-11-30 ~11am ET, RESUME HERE: **Mac is back on** (follow-ups drafted 8:28am, comments handled 10:15am). Derrick Grant's card:
+  his comment was read as a hold because of the word "stop"; fixed, plus the no-dates follow-up rule (Decisions → A follow-up never
+  says WHEN). 1 test; suite passes except the same 3 + test_webhook. By hand: posted "Answer with: …" on his card so the Mac makes it
+  the NEXT EMAIL (Needs Me, not sent). Mac must pull `claude/quirky-johnson-p4hpty`. Open, his call: have Claude read EVERY card
+  comment first (pennies each) with the keywords only as backup, so a word like "stop" / "send" / "wait" can't misfile a comment again.
 - 2026-11-30 ~7:25am ET: morning check only. **No report, 5th day** (Mac off since Wed Nov 25 9am ET), no board change since Sat
   night. Needs Rodrigo card posted.
 - 2026-11-29 ~7:25am ET: morning check only. Still **no report** (4th day; Mac off since Wed 9am ET). Only change: 2 cards moved to Skip

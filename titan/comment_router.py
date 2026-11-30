@@ -77,7 +77,10 @@ def plain_go_ahead(text: str) -> bool:
 
 
 CHANGE_RE = re.compile(r"\b(?:change|take out|remove|instead|don'?t say|do not say|reword|replace|add (?:a|that|the)|shorter|"
-                       r"too (?:long|robotic|formal)|rewrite|should say|let'?s say|mention|cc|attach|translate|spanish|offer|"
+                       r"too (?:long|robotic|formal)|rewrite|re-?make|re-?do|re-?draft|mentioning|should say|"
+                       # Rodrigo, 2026-11-30 (Derrick Grant): "what we need to stop doing is mentioning when our first email was sent
+                       # ... remake the email and show it to me" was read as a HOLD (the word "stop"), text unchanged
+                       r"stop (?:\w+ ){0,2}(?:doing|saying|mentioning|writing|telling|asking|using|putting|adding|talking)|let'?s say|mention|cc|attach|translate|spanish|offer|"
                        # Rodrigo, 2026-11-24 (Catherine Nagles): "let's send them an email letting him know … who do I need to get
                        # in touch with" is an email to write, not a hold; before, the bare "send" made it a hold and it was dropped
                        r"let(?:ting)? (?:him|her|them|the agent) know|send (?:him|her|them|the agent) an? (?:email|note|message)|"

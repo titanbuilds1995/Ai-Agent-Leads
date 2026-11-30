@@ -871,6 +871,16 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   read ~100 card histories each until `left` is 0), `uploaded: true`, and that `/live.html` opens with the dashboard password. Moves
   made before the Mac pulled are split him / engine by a guess (engine comment within 20 s), so today's "by you" numbers are
   approximate; exact from the pull on. Unverified: `head()` by pathname in `@vercel/blob` (falls back to `list()`).
+- 2026-11-30 ~3pm ET, RESUME HERE: Rodrigo asked to verify follow-ups reach everyone we emailed whose house is still active.
+  Board read (41 open cards, Sent · no answer yet + Follow Up): works for first emails since Nov 16 (9 follow-ups went this morning,
+  4 agents on step 2, 3 stopped for pending / sold); **NOT for the 9 agents whose follow-up 1 went Nov 2 as old "Follow-up ·" cards**
+  (Seer, Tammaro, Sanders, Montoya, Dominguez, Balthazar, Penn, McGee, Elbaz: nothing in 28 days) nor Nadine August (first email Nov
+  23, nothing). Cause still not confirmed (needs the Mac's database). Built `make follow-up-audit` (`follow_up.audit`, reads only):
+  every sent first email with its state and reason (due / on schedule / waiting on him / answered / house out / bounced / STUCK …),
+  CSV in reports/follow_up_audit.csv; `candidates` is now the audit's "due" rows (same rules). Lookups that can't tell are counted
+  (`follow_up_checks`). 1 test; suite passes except the same 3 + test_webhook. Next: run it on the Mac from
+  `claude/dreamy-pascal-f6ri0f`, fix what the 9 show. Also seen: Teresa Homan (opendoor.com) got a first email + follow-up; Dror
+  Gerges's card holds a NEXT EMAIL to a bounced address; leads who answered and then went quiet get no follow-up (by design, his call).
 - 2026-11-30 ~11:05am ET (Mac), RESUME HERE: pulled the redraw + card slim-down (84239dd; CLAUDE.md conflicts twice, both notes
   kept). Tests pass, doctor 9 ok / 0 fail. First live `make comments-now`: `next_email_layout` redrawn 17 / skipped 3 (deleted cards,
   404) / failed 0; `card_slim` 120 cards, 76 pictures removed, 777 cards left (the 5-minute passes finish it). No "comment read

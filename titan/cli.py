@@ -1119,6 +1119,38 @@ def cmd_follow_ups(cfg, args):
     if asana is None:
         print("ASANA_TOKEN missing in .env")
         sys.exit(1)
+    if args.audit:
+        # Rodrigo, 2026-11-30: "verify that we are sending follow ups to everyone we sent emails to": reads only, changes nothing
+        import csv
+        from collections import Counter
+        from .follow_up import STATES, audit
+        rows = audit(conn, cfg, asana, args.days)
+        order = list(STATES)
+        rows.sort(key=lambda c: (order.index(c["state"]), c["outreach"].get("sent_at") or ""))
+        count = Counter(c["state"] for c in rows)
+        print(f"{len(rows)} first emails sent in all.\n")
+        for st in order:
+            if count.get(st):
+                print(f"{count[st]:>4}  {STATES[st]}")
+        path = cfg.root / "reports" / "follow_up_audit.csv"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["state", "agent", "email", "house", "first email", "follow-ups sent", "last email", "detail", "outreach id"])
+            last_state = None
+            for c in rows:
+                o, a = c["outreach"], c["agent"]
+                house = " + ".join(f"{p.get('street')}, {p.get('city')}" for p in c["props"])
+                w.writerow([c["state"], a.get("name"), a.get("email"), house, (o.get("sent_at") or "")[:10], c["sent"], (c["last"] or "")[:10], c["detail"], o["id"]])
+                if c["state"] in ("done", "not_due") and not args.all:
+                    continue
+                if c["state"] != last_state:
+                    last_state = c["state"]
+                    print(f"\n== {STATES[c['state']]}")
+                print(f"  #{o['id']:<4} {str(a.get('name'))[:26]:<26} {house[:40]:<40} first {(o.get('sent_at') or '')[:10]} · {c['sent']} after · last {(c['last'] or '')[:10]}"
+                      + (f" · {c['detail']}" if c["detail"] else ""))
+        print(f"\nFull list: {path}")
+        return
     if args.list:
         for c in candidates(conn, cfg, asana, args.days):
             print(f"#{c['outreach']['id']:<4} {c['agent'].get('name'):<32} {c['agent'].get('email'):<40} sent {(c['outreach'].get('sent_at') or '')[:10]}")
@@ -1409,6 +1441,8 @@ def main(argv: list[str] | None = None) -> int:
     fu.add_argument("--days", type=int, default=None, help="first email at least this many days old (config outreach.follow_up.after_days)")
     fu.add_argument("--limit", type=int, default=None)
     fu.add_argument("--list", action="store_true", help="only print who would get one")
+    fu.add_argument("--audit", action="store_true", help="every first email sent and where its follow-ups stand, with the reason; changes nothing")
+    fu.add_argument("--all", action="store_true", help="with --audit: also print the ones that are done or on schedule")
     fu.add_argument("--approve", action="store_true", help="put the cards straight into Approved (only when Rodrigo said to send them)")
     fu.add_argument("--dry-run", action="store_true", help="check the houses and write + second-read the emails, print them, change nothing")
     fu.add_argument("--no-check", action="store_true", help="skip the realtor.com status lookup (cloud / testing)")

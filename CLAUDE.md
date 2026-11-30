@@ -805,6 +805,8 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-11-30 ~7:25am ET: morning check only. **No report, 5th day** (Mac off since Wed Nov 25 9am ET), no board change since Sat
+  night. Needs Rodrigo card posted.
 - 2026-11-29 ~7:25am ET: morning check only. Still **no report** (4th day; Mac off since Wed 9am ET). Only change: 2 cards moved to Skip
   Sat ~9pm ET (by hand). Needs Rodrigo card posted; the waiting list is on the Nov 28 card.
 - 2026-11-28 ~7:25am ET, RESUME HERE: **Mac off since Wed Nov 25 ~9am ET** (no report Thu / Fri / Sat, no board change since).

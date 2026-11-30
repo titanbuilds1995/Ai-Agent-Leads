@@ -249,6 +249,21 @@ def _first_email_text(row: dict[str, Any] | None, parts: dict[str, str]) -> str:
     return body.strip()
 
 
+def note_lines(note: str) -> list[str]:
+    """The note about a drafted answer as short lines for a list: one fact per line, the second reader's numbered objections each on
+    their own line. An older one-paragraph note is cut where the second read starts, so it is never one run-on block."""
+    note = re.sub(r"\s*Drag to Approved to send it\.\s*$", "", (note or "").strip())
+    if "\n" not in note:
+        note = re.sub(r"\s*(⚖️ Second read)", r"\n\1", note)
+    out: list[str] = []
+    for ln in note.splitlines():
+        ln = ln.strip().lstrip("•").strip()
+        if not ln:
+            continue
+        out.append(("↳ " + ln) if re.match(r"\d+\.\s", ln) else ln if len(ln) <= 420 else ln[:420].rsplit(" ", 1)[0] + "…")
+    return out
+
+
 def lead_card_html(st: dict[str, Any] | None, notes: str, sent_when: str = "", answer: dict[str, Any] | None = None,
                    row: dict[str, Any] | None = None, agent: dict[str, Any] | None = None, props: list[dict[str, Any]] | None = None) -> str:
     """The lead card, one place for everything (Rodrigo, 2026-11-03): WHERE WE STAND (once the agent answered), NEXT EMAIL
@@ -267,11 +282,15 @@ def lead_card_html(st: dict[str, Any] | None, notes: str, sent_when: str = "", a
     if answer:
         if st:
             out.append("<hr/>")
-        out += [f"<strong>NEXT EMAIL</strong> · Charles's answer, not sent yet. Drag this card to Approved to send it · comment to change it · "
-                "or edit the text between the EMAIL lines yourself."]
-        if answer.get("note"):
-            out.append(_e(answer["note"]))
-        out += [f"To: {_e(answer['to'])}", f"Subject: {_e(answer['subject'])}", "-----EMAIL-----", _e(answer["body"]), "-----END EMAIL-----"]
+        # Rodrigo, 2026-11-30 ("we are writing the new emails on the top of the description which makes that whole section very
+        # sloppy"): a bold headline, the facts about this draft as a short list (what it is, why now, who wrote it, what the second
+        # reader said, how to send or change it), then the email block alone. The To / Subject / EMAIL lines stay plain: the sender
+        # reads them.
+        out += ["<strong>NEXT EMAIL · NOT SENT YET · waiting on you</strong>", "<ul>"]
+        out += [f"<li>{_e(ln)}</li>" for ln in note_lines(answer.get("note") or "")]
+        out += ["<li><strong>Send it:</strong> Drag this card to Approved</li>",
+                "<li><strong>Change it:</strong> comment on the card, or edit the text between the EMAIL lines</li>", "</ul>",
+                f"To: {_e(answer['to'])}", f"Subject: {_e(answer['subject'])}", "-----EMAIL-----", _e(answer["body"]), "-----END EMAIL-----"]
     meta = parts["meta"]
     if props and agent:        # Rodrigo, 2026-11-12: the same organized layout as the 1031 cards (numbers / comps / house / agent)
         from .house_card import facts_html

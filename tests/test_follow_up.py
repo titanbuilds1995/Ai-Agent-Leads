@@ -245,3 +245,18 @@ def test_a_dictated_email_after_an_earlier_pending_comment_is_still_the_email():
     d = dictation(["what we need to stop doing is mentioning the date so remake the email and show it to me",
                    "Answer with: Good morning Derrick,\n\nI sent you an email a while back and I'm following up. Is the house vacant right now?"])
     assert d and d[0].startswith("Good morning Derrick") and "stop doing" not in d[0]
+
+
+def test_next_email_header_on_the_card_is_a_short_list():
+    """Rodrigo, 2026-11-30: the NEXT EMAIL at the top of the description is a headline + short list, and still parses."""
+    from titan.approvals import parse_card
+    from titan.conversations import lead_card_html, note_lines, plain_from_html
+    old = ("FOLLOW-UP 2 of 3 · the first email went out 2026-11-16 and Eddy never answered. Written by Charles (Claude). "
+           "⚖️ Second read still objects after 2 rewrites: says last week Drag to Approved to send it.")
+    assert note_lines(old)[1].startswith("⚖️ Second read") and "Drag to Approved" not in " ".join(note_lines(old))
+    html = lead_card_html(None, "To: a@b.com\nSubject: Q\n-----EMAIL-----\nHey D,\n\nfirst\n-----END EMAIL-----\n(outreach #7)", "",
+                          {"to": "a@b.com", "subject": "Re: Q", "body": "Good morning D,\n\nnew", "note": "FOLLOW-UP 2 of 3 to D\n• Why: x\n   1. y"},
+                          {"id": 7, "body": "Hey D,\n\nfirst", "status": "sent"})
+    assert "<strong>NEXT EMAIL · NOT SENT YET · waiting on you</strong>" in html and "<li>Why: x</li>" in html and "<li>↳ 1. y</li>" in html
+    card = parse_card(plain_from_html(html))
+    assert card["subject"] == "Re: Q" and card["body"].startswith("Good morning D") and card["outreach_id"] == 7

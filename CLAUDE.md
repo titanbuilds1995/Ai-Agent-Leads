@@ -826,6 +826,12 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   read), then "▶ To send" and "✏️ To change" on their own lines (`answers.set_answer`, `follow_up` note). The second reader's
   objections are numbered, one per line, max 3, each cut at a word (`second_read.line` / `_short`), never one block chopped
   mid-sentence. The comment still starts "NEXT EMAIL is on this card" (approvals reads that prefix).
+- **The NEXT EMAIL at the top of a card's description is a headline + short list (Rodrigo, 2026-11-30: "we are writing the new
+  emails on the top of the description which makes that whole section very sloppy")**: bold "NEXT EMAIL · NOT SENT YET · waiting on
+  you", then a list (what it is / Why / Written by / ⚖️ Second read with "↳ 1." objections / Send it / Change it), then the plain
+  To / Subject / EMAIL block (`conversations.lead_card_html`, `note_lines`; an old one-paragraph note is split too). It stays on
+  top because the sender reads the FIRST To / Subject / EMAIL block on the card. Cards are redrawn when their answer is next
+  written or the lead board refreshes them; older follow-up cards keep the old look until then.
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
@@ -836,7 +842,7 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   The NEXT EMAIL notice). Tested on fixtures only (2 tests; suite passes except the same 3 + test_webhook); never run with the live
   model: the first real reading is his next comment after the Mac pulls `claude/quirky-johnson-p4hpty`. Watch: `logs/` for "comment
   read failed", a "📖 How I read your comment" line that is wrong, and any card that went to Approved from a comment that did not
-  plainly say send. **Derrick Grant's card is still "Held" until the Mac pulls**: the "Answer with: …" posted from the cloud was not
+  plainly say send. Card description header redone too (Decisions → The NEXT EMAIL at the top). **Derrick Grant's card is still "Held" until the Mac pulls**: the "Answer with: …" posted from the cloud was not
   seen as his email because his earlier voice note was still pending in front of it (`answers.dictation` fixed, 1 test); after the
   pull the next comments pass makes it the NEXT EMAIL in Needs Me. Not done: the other engine comments ("Revised based on your comment…", offer / numbers notices) keep their old layout.
 - 2026-11-30 ~11am ET, RESUME HERE: **Mac is back on** (follow-ups drafted 8:28am, comments handled 10:15am). Derrick Grant's card:

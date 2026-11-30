@@ -33,7 +33,7 @@ def _c(gid, text):
     return {"gid": gid, "text": text}
 
 
-def test_superseded_engine_comments_are_removed_but_never_rodrigos_or_the_last():
+def test_superseded_engine_comments_are_removed_but_never_rodrigos_or_the_last(monkeypatch):
     comments = [_c("1", f"{BOT} Rewritten under the new outreach protocol."), _c("2", f"{BOT} Rewritten under the new outreach protocol."),
                 _c("3", "Ask him if it is rented"), _c("4", f"{BOT} I couldn't rewrite this one automatically (no rewrite)."),
                 _c("5", f"{BOT} Held: you left a comment after approving."), _c("6", f"{BOT} Revised based on your comment."),
@@ -48,6 +48,7 @@ def test_superseded_engine_comments_are_removed_but_never_rodrigos_or_the_last()
         deleted = []
         def delete_story(self, gid): self.deleted.append(gid)
     a = A()
+    monkeypatch.setattr("titan.tidy.MAX_PER_CARD", 4)
     assert tidy_comments(a, "t", comments) == 4 and a.deleted == ["1", "4", "5", "9"]     # bounded per round
     assert [c["gid"] for c in comments] == ["2", "3", "6", "7", "8", "10", "11", "12", "13"]
     assert superseded([_c("1", f"{BOT} Holding it."), _c("2", "my comment")]) == []          # the last engine comment always stays

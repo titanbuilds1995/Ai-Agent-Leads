@@ -836,12 +836,25 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   round, redraws every card with a NEXT EMAIL waiting once (`card_format` key "next:<gid>"): description only, the email text on
   the card kept (his hand edits), nothing moved, no comment. The engine's OLD comments are not rewritten (only new ones get the
   new layout).
+- **Cards stay light: one picture, one notice (Rodrigo, 2026-11-30: "delete older versions of emails and the pictures on the cards,
+  the cards are becoming heavy with a lot of useless info … we need to simplify the card always not make it more complex")**:
+  (1) every time a new email picture is attached the older `email_<id>*.png` pictures on that card are deleted
+  (`tidy.prune_pictures` from `approvals._attach_picture`; only the engine's own pictures by name, never a file he or an agent put
+  there); (2) the notice for an older draft ("NEXT EMAIL is on this card", "Wrote Charles's answer", "Your email is the NEXT
+  EMAIL", "Follow-up written") is deleted once a newer one exists (`tidy.REPEAT_FAMILIES`; 8 deletes a card a round); (3) cards
+  already on the board: stage `card_slim` (`tidy.slim_cards`, comments pass + approvals round, 120 cards a pass, once per card,
+  `card_format` key "slim:<gid>"). Kept: his comments, 📩 agent replies, 📤 what was sent, NUMBERS, 💬, 🏁. Asana's own "attached
+  …" / "moved …" history lines cannot be deleted. **Rule for every session: when adding something to a card, take the thing it
+  replaces off; never stack versions.**
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
 - (none)
 
 ## Current status
+- 2026-11-30 ~2pm ET, RESUME HERE: **card slim-down built** (Decisions → Cards stay light). 1 test; suite passes except the same
+  3 + test_webhook. Not run live: starts at the Mac's first comments pass after it pulls `claude/quirky-johnson-p4hpty`, 120 cards a
+  pass, so the whole board takes about half an hour. Watch `card_slim` counts in the pass output and Asana 429 retries in the log.
 - 2026-11-30 ~1pm ET, RESUME HERE: **one-time redraw of every card with a NEXT EMAIL waiting built** (`answers.refresh_layout`,
   1 test; suite passes except the same 3 + test_webhook). Not run live: it runs at the Mac's first comments pass after it pulls
   `claude/quirky-johnson-p4hpty` (`make comments-now`). Watch: the output's `next_email_layout` counts (redrawn / failed) and one

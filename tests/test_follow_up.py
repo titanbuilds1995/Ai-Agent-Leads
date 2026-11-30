@@ -282,3 +282,29 @@ def test_cards_already_on_the_board_are_redrawn_once_in_the_new_layout(loaded, c
     assert parse_card(notes)["body"].startswith("Good afternoon") and parse_card(notes)["outreach_id"] == oid
     assert asana.where == where and {g: list(v) for g, v in asana.stories.items()} == stories      # nothing moved, no comment
     assert refresh_layout(loaded, cfg, asana)["redrawn"] == 0                                        # once per card
+
+
+def test_old_email_pictures_and_old_draft_notices_are_removed(loaded, cfg, tmp_path, monkeypatch):
+    """Rodrigo, 2026-11-30: one picture per card (the current email), and only the newest notice about a drafted email."""
+    from titan.asana import BOT
+    from titan.tidy import prune_pictures, slim_cards, superseded
+
+    class A:
+        def __init__(self):
+            self.files = [{"gid": "1", "name": "email_218.png", "created_at": "2026-10-29"}, {"gid": "2", "name": "email_218_v2.png", "created_at": "2026-11-19"},
+                          {"gid": "3", "name": "email_218_v102.png", "created_at": "2026-11-30"}, {"gid": "4", "name": "roof estimate.png", "created_at": "2026-11-01"},
+                          {"gid": "5", "name": "contract.pdf", "created_at": "2026-11-02"}]
+        def attachments(self, task): return list(self.files)
+        def delete_attachment(self, gid): self.files = [f for f in self.files if f["gid"] != gid]
+    a = A()
+    assert prune_pictures(a, "t") == 2 and [f["gid"] for f in a.files] == ["3", "4", "5"]      # his own files never touched
+    assert prune_pictures(a, "t") == 0
+    cm = [{"gid": "a", "text": f"{BOT} NEXT EMAIL is on this card · old"}, {"gid": "b", "text": "make it shorter"},
+          {"gid": "c", "text": f"{BOT} 📤 Sent to x@y.com"}, {"gid": "d", "text": f"{BOT} NEXT EMAIL is on this card · new"},
+          {"gid": "e", "text": f"{BOT} 💬 answer"}]
+    assert [c["gid"] for c in superseded(cm)] == ["a"]                                          # his comment, 📤 and the newest stay
+    _sent(loaded, cfg, tmp_path, monkeypatch)
+    cards = loaded.execute("SELECT COUNT(DISTINCT asana_task_id) FROM outreach WHERE asana_task_id IS NOT NULL").fetchone()[0]
+    b = A()
+    out = slim_cards(loaded, cfg, b)
+    assert out["cards"] == cards and out["pictures_removed"] == 2 and slim_cards(loaded, cfg, b)["cards"] == 0     # once per card

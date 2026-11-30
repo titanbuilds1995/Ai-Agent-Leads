@@ -188,6 +188,9 @@ def _attach_picture(cfg: Any, asana: Asana, task: str, to: str, subject: str, bo
         asana.attach(task, path, f"email_{outreach_id}{'_v' + str(rev) if rev else ''}.png")
     except Exception as e:  # noqa: BLE001 — the card text is the source of truth; a missing picture is not fatal
         log.warning("email picture for outreach %s failed: %s", outreach_id, e)
+        return
+    from .tidy import prune_pictures
+    prune_pictures(asana, task)          # Rodrigo, 2026-11-30: one picture per card, the current email; older versions go
 
 
 REVISE_SYSTEM = """You revise one email from {sender} ({company}) to a listing agent, following Rodrigo's feedback exactly.

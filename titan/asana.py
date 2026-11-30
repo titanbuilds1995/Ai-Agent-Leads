@@ -69,6 +69,10 @@ class Asana:
         """Remove one of the engine's own comments (Rodrigo, 2026-11-02: old bot comments are noise). Only the author can."""
         self._req("DELETE", f"/stories/{story}")
 
+    def delete_attachment(self, attachment: str) -> None:
+        """Remove one file from a card (Rodrigo, 2026-11-30: older email pictures make the cards heavy)."""
+        self._req("DELETE", f"/attachments/{attachment}")
+
     def attach(self, task: str, path: Path, name: str | None = None) -> None:
         with open(path, "rb") as fh:
             self._req("POST", "/attachments", data={"parent": task, "resource_subtype": "asana"},

@@ -852,6 +852,11 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-11-30 ~11:05am ET (Mac), RESUME HERE: pulled the redraw + card slim-down (84239dd; CLAUDE.md conflicts twice, both notes
+  kept). Tests pass, doctor 9 ok / 0 fail. First live `make comments-now`: `next_email_layout` redrawn 17 / skipped 3 (deleted cards,
+  404) / failed 0; `card_slim` 120 cards, 76 pictures removed, 777 cards left (the 5-minute passes finish it). No "comment read
+  failed", no Asana 429. **Derrick Grant's card is still in Skip** (moved there 10:39am, see below), new header on, his words are the
+  NEXT EMAIL, one picture left; two older draft notices are still on it. Nothing sent, no card dragged.
 - 2026-11-30 ~10:45am ET (Mac), RESUME HERE: pulled the comment reader + notice + card header (160879f). Tests pass, doctor 9 ok /
   0 fail, `make comments-now` ran twice, nothing sent. No "comment read failed" in logs/cron.log. **Derrick Grant** (11041 SW 166th
   Ter): his "Answer with" text became the NEXT EMAIL at 10:35am in Needs Me, written just BEFORE the header commit was pulled, so the

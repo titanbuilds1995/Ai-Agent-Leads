@@ -20,7 +20,8 @@ from . import db
 
 log = logging.getLogger(__name__)
 
-RULES = {"age_restricted": "55+ / age-restricted community", "townhouse": "townhouse"}
+RULES = {"age_restricted": "55+ / age-restricted community", "townhouse": "townhouse", "country_club": "country club community"}
+WHAT = "55+ communities, townhouses or country clubs"
 NOTE = "Rule check:"
 
 
@@ -120,7 +121,7 @@ def _card(conn, cfg, asana, t, col, n, dry_run, parse_card, where_we_stand, reco
         n["partly"] += 1
         n["moved"].append({**entry, "action": "note (other house on the email is fine)"})
         if not dry_run and not _said(asana, t["gid"]):
-            asana.comment(t["gid"], f"{NOTE} {what}. We don't go after 55+ communities or townhouses any more; the other house on "
+            asana.comment(t["gid"], f"{NOTE} {what}. We don't go after {WHAT} any more; the other house on "
                                     "this email is fine, so the card stays. Edit the email if you still want to send it.")
         return
     answered = col == "Answered" or (row.get("agent_id") and where_we_stand(conn, row["agent_id"]) is not None)
@@ -128,7 +129,7 @@ def _card(conn, cfg, asana, t, col, n, dry_run, parse_card, where_we_stand, reco
         n["answered_kept"] += 1
         n["moved"].append({**entry, "action": "kept (the agent answered)"})
         if not dry_run and not _said(asana, t["gid"]):
-            asana.comment(t["gid"], f"{NOTE} {what}. We don't go after 55+ communities or townhouses any more, but this agent "
+            asana.comment(t["gid"], f"{NOTE} {what}. We don't go after {WHAT} any more, but this agent "
                                     "answered, so I left the card where it is and stopped the follow-ups. Drag it to Skip if you're done with it.")
         return
     n["to_skip"] += 1
@@ -145,13 +146,13 @@ def _card(conn, cfg, asana, t, col, n, dry_run, parse_card, where_we_stand, reco
         conn.execute("UPDATE outreach SET answer_draft=NULL, answer_note=NULL, answer_state=NULL WHERE id=?", (row["id"],))
     asana.move(t["gid"], a["skip"])
     sent = row.get("status") == "sent" or row.get("sent_at")
-    asana.comment(t["gid"], f"{NOTE} {what}. We don't go after 55+ communities or townhouses any more (your rule, Nov 18), so it "
+    asana.comment(t["gid"], f"{NOTE} {what}. We don't go after {WHAT} any more (your rule), so it "
                             f"moved to Skip; {'no more follow-ups go to this agent' if sent else 'the email was never sent and won’t be'}. "
                             "Drag it back onto the board if that's wrong and I'll keep the house.")
 
 
 def plain(n: dict[str, Any]) -> str:
-    out = [f"55+ / townhouse clean-up: {n.get('excluded_now', 0)} more houses ruled out in the database · {n.get('cards', 0)} cards on the board",
+    out = [f"55+ / townhouse / country club clean-up: {n.get('excluded_now', 0)} more houses ruled out in the database · {n.get('cards', 0)} cards on the board",
            f"  moved to Skip: {n.get('to_skip', 0)} · agent answered, card left with a note: {n.get('answered_kept', 0)} · "
            f"one house of two: {n.get('partly', 0)} · put back by you (kept): {n.get('put_back_by_you', 0)}"]
     if n.get("skipped"):

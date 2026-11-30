@@ -858,12 +858,23 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   existed: an engine comment within 20 s of the move = the engine's). Runs at the end of the comments pass (every 5 min), the approvals
   round and check-replies; uploads only when a number changed (Blob operations are metered). The page refreshes every minute. Also: the
   offer log now picks up an offer sent from a first-email card (`variant offer:*`), which it missed.
+- **No houses inside a country club (Rodrigo, 2026-11-30: "those are not good leads")**: flag `country_club` in `market.exclude_flags`
+  (remarks say "country club", or mandatory / required / equity membership). Not counted: "near / minutes from the country club", a
+  street named Country Club Dr, "not in a country club", "no membership required" (`CLUB_NOT_RE` in ingest/normalize.py). Same path as
+  55+ / townhouses: `exclude_flagged` rules stored houses out on every score run, `product_clean` (5:30am, `make product-clean` /
+  `make product-clean-list`) moves their cards to Skip with one "Rule check" comment; an agent who answered keeps the card; he drags
+  one back → kept for good. His sentence had a double negative ("not getting properties that are not in a country club"); read as
+  "no country club houses". Remarks only: a house whose listing never says "country club" is not caught.
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
 - (none)
 
 ## Current status
+- 2026-11-30 ~4pm ET, RESUME HERE: **country club filter built** (Decisions → No houses inside a country club). 1 test; suite passes
+  except the same 3 + test_webhook. Not run live (cloud has no database). On branch `claude/optimistic-fermat-mduykz`: the Mac pulls it,
+  runs `make product-clean-list` (prints only), then `make product-clean`. Watch the list for false hits (a neighborhood merely NAMED
+  "Country Club Estates" with no club) before moving cards. Open: confirm with Rodrigo that he meant "no country club houses".
 - 2026-11-30 ~3pm ET, RESUME HERE: **live board built** (Decisions → Live board on the website). Tested on fixtures (4 tests; suite
   passes except the same 3 + test_webhook) and the page was screenshot-checked with sample numbers. NOT run live: the cloud has no
   database, Asana token or Blob token. On branch `claude/clever-lamport-4mzmvz`: the Mac must pull it AND push it to the default

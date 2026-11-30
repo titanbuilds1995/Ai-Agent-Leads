@@ -21,6 +21,18 @@ def test_flags_and_negations():
                                                                                "tags": ["senior_community"]})}) == ["age_restricted", "townhouse"]
 
 
+def test_country_club_flag():
+    """Rodrigo, 2026-11-30: houses inside a country club are not good leads."""
+    for yes in ("Located in Boca Woods Country Club, mandatory membership", "Lovely home in a gated country club community",
+                "Equity membership required at closing", "Golf course views. Membership is mandatory.",
+                "Close to shopping. Located in Wycliffe Golf & Country Club"):
+        assert "country_club" in detect_flags(yes), yes
+    for no in ("3/2 house minutes from the Miami Shores Country Club", "Near Hillcrest country club and I-95",
+               "Not in a country club, no HOA", "No mandatory membership", "Corner lot on Country Club Dr",
+               "Non-country club community. Membership is not required.", "3/2 single family home with a 2-car garage"):
+        assert "country_club" not in detect_flags(no), no
+
+
 def test_board_cards_move_to_skip_and_put_back_is_kept(loaded, cfg, tmp_path, monkeypatch):
     asana, _ = _cards(loaded, cfg, tmp_path, monkeypatch)
     s = _sections(cfg)

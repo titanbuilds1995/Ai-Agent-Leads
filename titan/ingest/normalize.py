@@ -44,6 +44,10 @@ FLAG_PATTERNS = {
     # restrictions", "not a townhouse") are taken out first (PRODUCT_NEG_RE).
     "age_restricted": rf"\b{_AGE}",
     "townhouse": r"\btown[\s-]?(house|home)s?\b",
+    # Rodrigo, 2026-11-30: no houses inside a country club (mandatory memberships and fees; not good leads). "Near the
+    # country club", a street called Country Club Dr and "no membership required" are taken out first (CLUB_NOT_RE).
+    "country_club": r"\bcountry[\s-]?club\b|\b(mandatory|required|equity)\s+((club|golf|social|sports)\s+)?membership\b|"
+                    r"\bmembership\s+(is\s+|fee\s+is\s+)?(mandatory|required)\b",
     "estate": r"\bestate sale\b|\binherited\b|\bheirs?\b|\bdeceased\b|\btrust sale\b|\bsold by (the )?estate\b",
 }
 VACANT_RE = re.compile(r"\bvacant\b|\bunoccupied\b|\beasy to show\b.*\bvacant\b|\bno tenants?\b", re.I)
@@ -144,6 +148,17 @@ NEGATED_RE = re.compile(rf"\b(not|no|non|never)[\s-]+(a |an |)?{_DISTRESS}(\s*(,
 
 
 PRODUCT_NEG_RE = re.compile(rf"\b(not|no|non|never|isn'?t|without)\b[\s-]+((a|an|the|in|part of|any)\s+)*({_AGE}|town[\s-]?(house|home)s?\b)", re.I)
+# country club mentions that do NOT mean the house is inside one: a negation, a nearby club, a street name
+_CC = r"country[\s-]?club"
+_NEAR = (r"(near|nearby|close to|next to|across from|adjacent to|behind|minutes? (away )?(from|to)|mins? (from|to)|blocks? (from|to)|"
+         r"miles? (from|to)|steps (from|to)|walk(ing)?( distance)? to|drive to|down the street from|around the corner from)")
+CLUB_NOT_RE = re.compile(
+    rf"\b(not|no|non|never|isn'?t|without)\b[\s-]+((a|an|the|in|part of|any|inside)\s+)*((mandatory|required|equity|club|golf|social)\s+)*({_CC}|membership)\b(\s+(is\s+)?(required|mandatory|fees?))?|"
+    rf"\bmembership\s+(is\s+)?(not|never)\s+(required|mandatory)\b|"
+    rf"\b{_NEAR}\s+(?:[\w'&.]+\s+){{0,4}}?{_CC}\b|"
+    rf"\b{_CC}\s+(dr|drive|rd|road|blvd|boulevard|ln|lane|way|ct|court|cir|circle|pkwy|parkway|ter|terrace|trl|trail|ave|avenue|pl|place)\b", re.I)
+# the product rules he can overrule per house by dragging the card back (product_clean.py, table product_keeps)
+PRODUCT_RULES = {"age_restricted", "townhouse", "country_club"}
 # realtor.com tags / sub types that say the same thing as the remarks would
 AGE_TAGS = {"senior_community", "55_plus", "age_restricted", "senior", "active_adult", "adult_community"}
 TOWNHOUSE_TYPES = {"townhouse", "townhome", "townhomes", "town_house", "villa"}
@@ -171,7 +186,7 @@ def product_flags(p: dict[str, Any]) -> list[str]:
 
 
 def detect_flags(text: str, extra: dict[str, bool] | None = None) -> list[str]:
-    text = PRODUCT_NEG_RE.sub(" ", NEGATED_RE.sub(" ", text or ""))
+    text = CLUB_NOT_RE.sub(" ", PRODUCT_NEG_RE.sub(" ", NEGATED_RE.sub(" ", text or "")))
     flags = [name for name, pat in FLAG_PATTERNS.items() if re.search(pat, text, re.I)]
     for k, v in (extra or {}).items():
         if v and k not in flags:
@@ -274,7 +289,7 @@ def exclude_flagged(conn, cfg: Any) -> int:
         stored = json.loads(r["status_flags"] or "[]") if isinstance(r["status_flags"], str) else (r["status_flags"] or [])
         flags = set(detect_flags(f"{r['remarks'] or ''} {r['listing_status'] or ''}")) | set(stored) | set(product_flags(dict(r)))
         if r["id"] in kept:
-            flags -= {"age_restricted", "townhouse"}
+            flags -= PRODUCT_RULES
         hit = sorted(flags & bad)
         if hit:
             conn.execute("UPDATE properties SET lead_status='EXCLUDED', lead_note=? WHERE id=?", (f"excluded: {', '.join(hit)}", r["id"]))

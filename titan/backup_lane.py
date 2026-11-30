@@ -156,7 +156,7 @@ def ruled_out(p: dict[str, Any]) -> str | None:
         from .ingest.normalize import product_flags
         hits = product_flags(p)
         if hits:
-            return "55+ community" if "age_restricted" in hits else "townhouse"
+            return "55+ community" if "age_restricted" in hits else hits[0].replace("_", " ")
     except Exception:  # noqa: BLE001
         pass
     return None

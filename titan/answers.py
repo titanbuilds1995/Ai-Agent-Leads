@@ -240,7 +240,10 @@ def dictation(feedback: list[str]) -> tuple[str, str] | None:
         earlier = [c for c in cleaned[:-1] if len(c.split()) >= 12 and not USE_ABOVE_RE.search(c)]
         if earlier:
             return "\n\n".join(earlier), last
-    text = "\n".join(cleaned)
+    # Rodrigo, 2026-11-30 (Derrick Grant): an "Answer with: …" written AFTER an earlier comment that is still pending (a "Held"
+    # does not consume a comment) was not seen, because the pattern only looks at the start of the joined text. His last comment
+    # on its own is the email when it opens that way.
+    text = last if len(cleaned) >= 2 and DICTATE_RE.search(last) else "\n".join(cleaned)
     if DICTATE_RE.search(text):
         m = re.search(r"\b(?:following|say|write|answer|reply|respond|with|send|want)\b[^:]{0,40}:\s*(.+)$", text, re.I | re.S)
         body = (m.group(1) if m else DICTATE_RE.sub("", text, count=1)).strip().strip('"“”')

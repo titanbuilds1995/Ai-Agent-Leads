@@ -238,3 +238,10 @@ def test_second_read_objections_are_one_per_line():
     from titan import second_read
     line = second_read.line({"verdict": "FIX", "rounds": 2, "problems": ["first thing " * 40, "second thing"]})
     assert "still objects after 2 rewrites:" in line and "\n   1. first thing" in line and "\n   2. second thing" in line and "…" in line
+
+
+def test_a_dictated_email_after_an_earlier_pending_comment_is_still_the_email():
+    from titan.answers import dictation
+    d = dictation(["what we need to stop doing is mentioning the date so remake the email and show it to me",
+                   "Answer with: Good morning Derrick,\n\nI sent you an email a while back and I'm following up. Is the house vacant right now?"])
+    assert d and d[0].startswith("Good morning Derrick") and "stop doing" not in d[0]

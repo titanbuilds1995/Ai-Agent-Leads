@@ -836,7 +836,9 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   The NEXT EMAIL notice). Tested on fixtures only (2 tests; suite passes except the same 3 + test_webhook); never run with the live
   model: the first real reading is his next comment after the Mac pulls `claude/quirky-johnson-p4hpty`. Watch: `logs/` for "comment
   read failed", a "📖 How I read your comment" line that is wrong, and any card that went to Approved from a comment that did not
-  plainly say send. Not done: the other engine comments ("Revised based on your comment…", offer / numbers notices) keep their old layout.
+  plainly say send. **Derrick Grant's card is still "Held" until the Mac pulls**: the "Answer with: …" posted from the cloud was not
+  seen as his email because his earlier voice note was still pending in front of it (`answers.dictation` fixed, 1 test); after the
+  pull the next comments pass makes it the NEXT EMAIL in Needs Me. Not done: the other engine comments ("Revised based on your comment…", offer / numbers notices) keep their old layout.
 - 2026-11-30 ~11am ET, RESUME HERE: **Mac is back on** (follow-ups drafted 8:28am, comments handled 10:15am). Derrick Grant's card:
   his comment was read as a hold because of the word "stop"; fixed, plus the no-dates follow-up rule (Decisions → A follow-up never
   says WHEN). 1 test; suite passes except the same 3 + test_webhook. By hand: posted "Answer with: …" on his card so the Mac makes it

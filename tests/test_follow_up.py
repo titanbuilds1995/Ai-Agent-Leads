@@ -308,3 +308,34 @@ def test_old_email_pictures_and_old_draft_notices_are_removed(loaded, cfg, tmp_p
     b = A()
     out = slim_cards(loaded, cfg, b)
     assert out["cards"] == cards and out["pictures_removed"] == 2 and slim_cards(loaded, cfg, b)["cards"] == 0     # once per card
+
+
+def test_audit_says_why_each_sent_email_is_or_is_not_getting_a_follow_up(loaded, cfg, tmp_path, monkeypatch):
+    """Rodrigo, 2026-11-30: "verify that we are sending follow ups to everyone we sent emails to if their properties are still active"."""
+    from titan.answers import clear
+    from titan.follow_up import audit
+    asana, s = _sent(loaded, cfg, tmp_path, monkeypatch, days_ago=10)
+    rows = loaded.execute("SELECT id, agent_id FROM outreach WHERE status='sent' ORDER BY id").fetchall()
+    assert len(rows) >= 3
+    answered, bounced, dropped = rows[0], rows[1], rows[2]
+    tid = loaded.execute("SELECT id FROM threads WHERE agent_id=?", (answered["agent_id"],)).fetchone()[0]
+    log_message(loaded, tid, "in", "Roof is 2015.", external_id="in-9", classification="INTERESTED")
+    loaded.execute("UPDATE agents SET email_confidence='bounced' WHERE id=?", (bounced["agent_id"],))
+    state = lambda: {c["outreach"]["id"]: c["state"] for c in audit(loaded, cfg, asana)}
+    st = state()
+    assert len(st) == len(rows)                                   # every sent first email is on the list, none silently missing
+    assert st[answered["id"]] == "answered" and st[bounced["id"]] == "bounced" and st[dropped["id"]] == "due"
+    assert {c["outreach"]["id"] for c in candidates(loaded, cfg, asana)} == {i for i, v in st.items() if v == "due"}
+    post_follow_ups(loaded, cfg, asana, None)                     # drafted, lands in Needs Me
+    assert state()[dropped["id"]] == "waiting"
+    gid = loaded.execute("SELECT asana_task_id FROM outreach WHERE id=?", (dropped["id"],)).fetchone()[0]
+    clear(loaded, cfg, asana, dropped["id"], gid)                 # the draft left the card without being sent
+    assert state()[dropped["id"]] == "stuck"
+    # a lookup that cannot tell, morning after morning, shows as stuck too
+    other = next(i for i, v in st.items() if v == "due" and i != dropped["id"])
+    loaded.execute("DELETE FROM follow_up_steps WHERE outreach_id=?", (other,))
+    loaded.execute("DELETE FROM follow_ups WHERE outreach_id=?", (other,))
+    loaded.execute("UPDATE outreach SET answer_draft=NULL, answer_state=NULL WHERE id=?", (other,))
+    for _ in range(2):
+        post_follow_ups(loaded, cfg, asana, None, lookup=lambda p: None)
+    assert state()[other] == "unclear"

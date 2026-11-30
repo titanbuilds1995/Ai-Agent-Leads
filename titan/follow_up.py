@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from . import db
@@ -157,9 +157,38 @@ def _gone(conn, row: dict[str, Any]) -> bool:
     return bool(ps) and all((p.get("lead_status") or "") in ("EXCLUDED", "BACKUP") or stored_status(p) for p in ps)
 
 
-def candidates(conn, cfg: Any, asana, after_days: int | None = None) -> list[dict[str, Any]]:
-    """First emails whose agent never really answered and whose next follow-up is due: step 1 `after_days` after the first email,
-    each later step `sequence_gaps[k]` days after the previous follow-up went out. Nothing we sent them besides our own follow-ups."""
+def _unknown_checks(conn, outreach_id: int | None = None, note: bool = False) -> int:
+    """How many mornings in a row the listing lookup could not tell whether the house is still for sale (reset when it can)."""
+    conn.execute("CREATE TABLE IF NOT EXISTS follow_up_checks (outreach_id INTEGER PRIMARY KEY, unknown INTEGER NOT NULL, checked_at TEXT NOT NULL)")
+    if outreach_id is None:
+        return 0
+    if note:
+        conn.execute("INSERT INTO follow_up_checks(outreach_id, unknown, checked_at) VALUES(?,1,?) "
+                     "ON CONFLICT(outreach_id) DO UPDATE SET unknown=unknown+1, checked_at=excluded.checked_at", (outreach_id, iso()))
+    r = conn.execute("SELECT unknown FROM follow_up_checks WHERE outreach_id=?", (outreach_id,)).fetchone()
+    return int(r[0]) if r else 0
+
+
+# every reason a sent first email is not getting a follow-up today, in words Rodrigo reads (audit, 2026-11-30)
+STATES = {"due": "DUE: gets its next follow-up at the next morning run",
+          "not_due": "ON SCHEDULE: next follow-up is not due yet",
+          "done": "DONE: all follow-ups sent",
+          "waiting": "WAITING ON YOU: an email is drafted on the card and has not gone out",
+          "his_column": "YOURS: the card is in your Follow Up column",
+          "answered": "ANSWERED: the agent wrote back, so the sequence stopped",
+          "conversation": "IN CONVERSATION: we sent them something besides follow-ups, so the sequence stopped",
+          "gone": "HOUSE OUT: pending, sold, pulled, or ruled out by our own filters",
+          "bounced": "BOUNCED / no email: needs a call",
+          "dnc": "DO NOT CONTACT",
+          "parked": "PARKED: your note says to wait",
+          "same_agent": "SAME AGENT: another email to this agent carries the sequence",
+          "stuck": "STUCK: a follow-up was drafted, never sent, and is no longer on the card",
+          "unclear": "STUCK: due, but the listing lookup cannot tell if the house is still for sale"}
+
+
+def audit(conn, cfg: Any, asana, after_days: int | None = None) -> list[dict[str, Any]]:
+    """Every first email ever sent, with where its follow-up sequence stands and why. Reads only. `candidates` is the rows
+    whose state is "due"."""
     first_gap, gaps, max_steps = _seq(cfg)
     if after_days is not None:
         first_gap = int(after_days)
@@ -167,32 +196,62 @@ def candidates(conn, cfg: Any, asana, after_days: int | None = None) -> list[dic
     pending = _pending_agents(conn, cfg, asana)
     from .follow_up_column import card_gids
     his = card_gids(cfg, asana)            # cards in his Follow Up column: he runs those himself (2026-11-24)
+    _unknown_checks(conn)
     out, seen_agents = [], set()
     rows = conn.execute("SELECT * FROM outreach WHERE channel='email' AND kind='first_touch' AND status='sent' AND sent_at IS NOT NULL "
                         "ORDER BY sent_at").fetchall()
     for r in rows:
         row = db.row_to_dict(r)
         aid = row["agent_id"]
-        if aid in pending or aid in seen_agents or (row.get("asana_task_id") and row["asana_task_id"] in his):
-            continue
+        agent = db.row_to_dict(conn.execute("SELECT * FROM agents WHERE id=?", (aid,)).fetchone()) or {}
         steps = _steps(conn, row["id"])
-        if len(steps) >= max_steps:
-            continue
         later = _later_outbound(conn, aid, row["sent_at"])
-        if len(later) != len(steps):
-            continue            # more: we are in a conversation with them; fewer: the last follow-up has not gone out yet
         last = later[-1]["sent_at"] if later else row["sent_at"]
         gap = first_gap if not steps else gaps[min(len(steps) - 1, len(gaps) - 1)]
-        if last > iso(now - timedelta(days=gap)):
-            continue
-        agent = db.row_to_dict(conn.execute("SELECT * FROM agents WHERE id=?", (aid,)).fetchone()) or {}
-        if not agent.get("email") or (agent.get("email_confidence") or "") == "bounced" or db.is_dnc(conn, agent_id=aid, email=agent.get("email")):
-            continue
-        if _real_reply(conn, aid, row["sent_at"]) or _parked(conn, aid) or _gone(conn, row):
-            continue
-        seen_agents.add(aid)
-        out.append({"outreach": row, "agent": agent, "step": len(steps) + 1, "earlier": [x.get("body") or "" for x in later]})
+        due_at = iso(datetime.fromisoformat(last.replace("Z", "+00:00")) + timedelta(days=gap)) if last else ""
+        state, detail = "due", ""
+        if aid in seen_agents:
+            state = "same_agent"
+        elif db.is_dnc(conn, agent_id=aid, email=agent.get("email")):
+            state = "dnc"
+        elif not agent.get("email") or (agent.get("email_confidence") or "") == "bounced":
+            state = "bounced"
+        elif _real_reply(conn, aid, row["sent_at"]):
+            state = "answered"
+        elif _gone(conn, row):
+            state = "gone"
+            pids = json.loads(row.get("property_ids") or "[]")
+            detail = "; ".join(f"{p[0]}: {p[1] or p[2] or p[3]}" for p in conn.execute(
+                f"SELECT street, lead_note, listing_status, lead_status FROM properties WHERE id IN ({','.join('?' * len(pids)) or 'NULL'})", pids).fetchall())
+        elif row.get("asana_task_id") and row["asana_task_id"] in his:
+            state = "his_column"
+        elif aid in pending:
+            state = "waiting"
+        elif len(later) > len(steps):
+            state, detail = "conversation", f"last one {later[-1]['sent_at'][:10]} ({later[-1]['kind']})"
+        elif len(steps) >= max_steps:
+            state = "done"
+        elif len(later) < len(steps):
+            state, detail = "stuck", f"follow-up {steps[-1]['step']} drafted {(steps[-1].get('created_at') or '')[:10]}, never sent"
+        elif _parked(conn, aid):
+            state = "parked"
+        elif last > iso(now - timedelta(days=gap)):
+            state, detail = "not_due", f"follow-up {len(steps) + 1} due {due_at[:10]}"
+        else:
+            seen_agents.add(aid)
+            n = _unknown_checks(conn, row["id"])
+            detail = f"follow-up {len(steps) + 1}, due since {due_at[:10]}"
+            if n >= 2:
+                state, detail = "unclear", detail + f"; lookup could not tell {n} mornings in a row"
+        out.append({"outreach": row, "agent": agent, "step": len(steps) + 1, "earlier": [x.get("body") or "" for x in later],
+                    "state": state, "detail": detail, "sent": len(later), "last": last, "props": _props(conn, row)})
     return out
+
+
+def candidates(conn, cfg: Any, asana, after_days: int | None = None) -> list[dict[str, Any]]:
+    """First emails whose agent never really answered and whose next follow-up is due: step 1 `after_days` after the first email,
+    each later step `sequence_gaps[k]` days after the previous follow-up went out. Nothing we sent them besides our own follow-ups."""
+    return [c for c in audit(conn, cfg, asana, after_days) if c["state"] in ("due", "unclear")]
 
 
 def _props(conn, row: dict[str, Any]) -> list[dict[str, Any]]:
@@ -304,6 +363,9 @@ def post_follow_ups(conn, cfg: Any, asana, llm, after_days: int | None = None, l
         status, states = _check_status(conn, full, lookup)
         if status != "active":
             n[status] += 1
+            if status == "unknown" and not dry_run:
+                _unknown_checks(conn, row["id"], note=True)
+                conn.commit()
             if dry_run or status == "unknown":
                 continue
             from .backup_lane import _enter
@@ -323,6 +385,7 @@ def post_follow_ups(conn, cfg: Any, asana, llm, after_days: int | None = None, l
                 except Exception as e:  # noqa: BLE001
                     log.warning("follow-up stop comment: %s", e)
             continue
+        conn.execute("DELETE FROM follow_up_checks WHERE outreach_id=?", (row["id"],))
         props = _props(conn, row)
         body, source = write_follow_up(llm, cfg, agent, props, row.get("body") or "", seed=row["id"], step=step, earlier=c["earlier"],
                                        sent_at=row.get("sent_at"))

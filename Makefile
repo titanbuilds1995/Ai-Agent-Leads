@@ -1,5 +1,5 @@
 PY := .venv/bin/python
-.PHONY: comments-now deck deck-list medical medical-list product-clean product-clean-list condition-check condition-list deliverability verify-list buyers-contacts-email buyers-contacts buyers-status buyers-area buyers-build clean-board clean-board-list site-1031 om-strays om-links buyer-brief commercial-round commercial-sheets commercial commercial-sample commercial-offline follow-ups eod-report comps-loop comps-check claude-login claude-check approvals-now setup test init-db run-daily check-replies report status install-cron webhook gmail-auth gmail-test doctor dashboard sync-dashboard demo clean-demo
+.PHONY: follow-up-audit comments-now deck deck-list medical medical-list product-clean product-clean-list condition-check condition-list deliverability verify-list buyers-contacts-email buyers-contacts buyers-status buyers-area buyers-build clean-board clean-board-list site-1031 om-strays om-links buyer-brief commercial-round commercial-sheets commercial commercial-sample commercial-offline follow-ups eod-report comps-loop comps-check claude-login claude-check approvals-now setup test init-db run-daily check-replies report status install-cron webhook gmail-auth gmail-test doctor dashboard sync-dashboard demo clean-demo
 
 setup:            ## create venv + install deps (python3.11)
 	test -d .venv || uv venv --python 3.11 .venv || python3.11 -m venv .venv
@@ -80,6 +80,8 @@ approvals-now:    ## run one approvals round now (rewrites commented cards, send
 
 follow-ups:       ## follow-up sequence (3 emails over ~15 days, same thread) to every silent agent whose house is still for sale; ARGS=--dry-run to preview
 	$(PY) -m titan.cli follow-ups $(ARGS)
+follow-up-audit:  ## every first email sent and where its follow-ups stand, with the reason (reads only; ARGS=--all prints all)
+	$(PY) -m titan.cli follow-ups --audit $(ARGS)
 
 books-review:     ## read every broker answer + the books on file for Rodrigo now (runs on every round on its own); make books-review ARGS=--all redoes them
 	$(PY) -m titan.cli books-review $(ARGS)

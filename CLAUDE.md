@@ -864,6 +864,19 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-11-30 ~4:45pm ET (Mac), RESUME HERE: two pulls (live board c0b1206, follow-up audit ee316f7; CLAUDE.md + Makefile conflicts,
+  both sides kept). Tests pass, doctor 9 ok / 0 fail. **Follow-up audit ran (read-only), cause CONFIRMED for the 9 Nov-2 agents**
+  (Seer, Tammaro, Sanders, Montoya, Dominguez, Balthazar, Penn, McGee, Elbaz): their Nov 2 "Good morning … I emailed you last week"
+  follow-up was sent from an old "Follow-up ·" card and stored as outreach kind `reply:manual`, with NO row in `follow_ups` /
+  `follow_up_steps`; the sequence reads that as "we sent them something else" (IN CONVERSATION) and stops for good. All their houses
+  are still for_sale, lead_status NONE (Balthazar's: NEEDS_CALL "HOT (Rodrigo): call tomorrow"). **Nadine August** (#277): DUE since
+  Nov 26; Mac was off Nov 25–29, and both runs today logged `unknown: 1` (realtor.com lookup can't tell), very likely hers (not
+  proven: `follow_up_checks` had no row yet). Counts of 73 first emails: 1 due, 14 on schedule, 6 waiting on him, 1 Follow Up column,
+  25 answered, 9 in conversation (the nine), 10 house out, 7 bounced. **Nothing fixed: waiting for Rodrigo's OK** on (1) recording those
+  nine Nov 2 emails as follow-up step 1 so step 2 is written, (2) a can't-tell lookup twice in a row → write it anyway into Needs Me.
+  **Live board**: `make live-board` x4 until left 0 (327 cards, 145 moves read); today 17 emails / 17 approved / 52 skipped / 2 offers
+  / 41 worked / 2 replies. **Not uploaded: BLOB_READ_WRITE_TOKEN is blank in the Mac's .env** and no dashboard URL is on file
+  (`commercial.site.url` blank), so /live.html was not checked. No "live board" lines in logs/cron.log. Nothing sent, no card moved.
 - 2026-11-30 ~3pm ET, RESUME HERE: **live board built** (Decisions → Live board on the website). Tested on fixtures (4 tests; suite
   passes except the same 3 + test_webhook) and the page was screenshot-checked with sample numbers. NOT run live: the cloud has no
   database, Asana token or Blob token. On branch `claude/clever-lamport-4mzmvz`: the Mac must pull it AND push it to the default

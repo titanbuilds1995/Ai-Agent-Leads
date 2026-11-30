@@ -10,7 +10,8 @@
   const money = (n) => "$" + Math.round(n).toLocaleString("en-US");
   const MEASURES = [["worked", "Leads worked on"], ["emails", "Emails sent"], ["approved", "Approved"], ["skipped", "Skipped"], ["offers", "Offers sent"]];
 
-  let data = null, picked = null, local = null;
+  let data = null, picked = null, local = null, measure = "all";
+  try { measure = localStorage.getItem("titan_live_measure") || "all"; } catch {}
   const key = () => { try { return localStorage.getItem("titan_key") || ""; } catch { return ""; } };
 
   async function load() {
@@ -47,6 +48,14 @@
       <div class="axis"><span>${hourLabel(lo)}</span><span>${hourLabel(hi)}</span></div></div>`;
   }
 
+  function bigChart(day, k, title, lo, hi, isToday) {
+    const hrs = day.hours.filter((x) => x.h >= lo && x.h <= hi); const max = Math.max(1, ...hrs.map((x) => x[k]));
+    return `<div class="card chart bigchart"><div class="charthead"><h3>${h(title)}</h3><span class="big">${day.totals[k]}</span></div>
+      <div class="bigbars" role="img" aria-label="${h(title)} per hour, ${h(dayLabel(day.date, true))}">${hrs.map((x) => {
+        const later = isToday && x.h > data.hour_now; const tip = `${hourLabel(x.h)}: ${later ? "not yet" : x[k]}`;
+        return `<div class="bcol" tabindex="0" data-tip="${h(tip)}" aria-label="${h(tip)}"><b>${later ? "" : x[k] || ""}</b><i class="${isToday && x.h === data.hour_now ? "now" : ""} ${x[k] ? "" : "nil"}" style="height:${x[k] ? Math.max(4, Math.round(100 * x[k] / max)) : 1}%"></i><span>${hourLabel(x.h)}</span></div>`; }).join("")}</div></div>`;
+  }
+
   function cell(v, max, later) {
     if (later) return `<td class="num">·</td>`;
     return `<td><div class="cellbar ${v ? "" : "zero"}"><span>${v ? `<i style="width:${Math.max(6, Math.round(100 * v / max))}%"></i>` : ""}</span><b>${v}</b></div></td>`;
@@ -80,8 +89,10 @@
           <div class="stat"><div class="n">${t.replies}</div><div class="l">Replies in</div><div class="d">agents who wrote back</div></div>
         </div>
       </div>
-      <div><h2>Hour by hour</h2><p class="muted">One bar per hour, Eastern time${isToday ? ", the gold bar is the hour we are in" : ""}. Hover or tap a bar for the number.</p></div>
-      <div class="charts5 charts">${MEASURES.map(([k, title]) => chart(day, k, title, lo, hi, isToday)).join("")}</div>
+      <div class="dayhead"><div><h2>Hour by hour</h2><p class="muted">One bar per hour, Eastern time${isToday ? ", the gold bar is the hour we are in" : ""}. Hover or tap a bar for the number.</p></div>
+        <select id="measurepick" aria-label="What the chart shows"><option value="all" ${measure === "all" ? "selected" : ""}>Show: everything</option>${[...MEASURES, ["replies", "Replies in"]].map(([k, title]) => `<option value="${k}" ${measure === k ? "selected" : ""}>Show: ${h(title)}</option>`).join("")}</select></div>
+      ${measure === "all" ? `<div class="charts5 charts">${MEASURES.map(([k, title]) => chart(day, k, title, lo, hi, isToday)).join("")}</div>`
+        : bigChart(day, measure, measure === "replies" ? "Replies in" : MEASURES.find(([k]) => k === measure)[1], lo, hi, isToday)}
       <div class="tablewrap"><table class="hours"><thead><tr><th>Hour</th>${MEASURES.map(([, title]) => `<th>${h(title)}</th>`).join("")}<th class="num">Replies in</th></tr></thead><tbody>
         ${hrs.map((x) => { const later = isToday && x.h > data.hour_now; return `<tr class="${isToday && x.h === data.hour_now ? "now" : ""} ${later ? "later" : ""}"><td class="hr">${hourLabel(x.h)}</td>${MEASURES.map(([k]) => cell(x[k], maxes[k], later)).join("")}<td class="num">${later ? "·" : x.replies}</td></tr>`; }).join("")}
         <tr class="sum"><td class="hr">Day</td>${MEASURES.map(([k]) => `<td class="num">${t[k]}</td>`).join("")}<td class="num">${t.replies}</td></tr></tbody></table></div>
@@ -94,9 +105,10 @@
         ${days.slice().reverse().map((d) => `<tr class="pick ${d.date === day.date ? "sel" : ""}" data-day="${d.date}" tabindex="0"><td>${d.date === data.today ? "Today" : h(dayLabel(d.date))}</td>${MEASURES.map(([k]) => `<td class="num">${d.totals[k]}</td>`).join("")}<td class="num">${d.totals.replies}</td></tr>`).join("")}</tbody></table></div>
       ${(data.columns || []).length ? `<div><h2>The board right now</h2><p class="muted">Cards per column on the Email Approvals board.</p></div>
       <div class="tiles">${data.columns.map((c) => `<div class="tile"><div class="n">${c.cards}</div><div class="l" title="${h(c.name)}">${h(c.name)}</div></div>`).join("")}</div>` : ""}`;
+    $("#measurepick").onchange = (e) => { measure = e.target.value; try { localStorage.setItem("titan_live_measure", measure); } catch {} render(); };
     $("#daypick").onchange = (e) => { picked = e.target.value; render(); };
     el.querySelectorAll("tr.pick").forEach((r) => { const go = () => { picked = r.dataset.day; render(); window.scrollTo({ top: 0 }); }; r.onclick = go; r.onkeydown = (e) => { if (e.key === "Enter") go(); }; });
-    el.querySelectorAll(".bars i").forEach((b) => { b.onmouseenter = () => tip(b); b.onmouseleave = untip; b.onfocus = () => tip(b); b.onblur = untip; });
+    el.querySelectorAll(".bars i, .bcol").forEach((b) => { b.onmouseenter = () => tip(b); b.onmouseleave = untip; b.onfocus = () => tip(b); b.onblur = untip; });
   }
   const NAMES = { email: "email", offer: "offer", approved: "approved", skipped: "skipped", moved: "moved", reply: "reply" };
   function tagFor(e) { return `<span class="tag ${e.type === "approved" || e.type === "reply" ? "ok" : e.type === "offer" ? "HOT" : ""}">${h(NAMES[e.type] || e.type)}${e.by === "engine" ? " · engine" : ""}</span>`; }

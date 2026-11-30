@@ -871,6 +871,8 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   read ~100 card histories each until `left` is 0), `uploaded: true`, and that `/live.html` opens with the dashboard password. Moves
   made before the Mac pulled are split him / engine by a guess (engine comment within 20 s), so today's "by you" numbers are
   approximate; exact from the pull on. Unverified: `head()` by pathname in `@vercel/blob` (falls back to `list()`).
+  Same day: **dropdown on the hour-by-hour chart** ("Show: everything" = the five small charts, or one measure = one large chart
+  with the number on every bar; the choice is remembered in the browser). Front end only (`live.js` / `live.css`).
 - 2026-11-30 ~11:05am ET (Mac), RESUME HERE: pulled the redraw + card slim-down (84239dd; CLAUDE.md conflicts twice, both notes
   kept). Tests pass, doctor 9 ok / 0 fail. First live `make comments-now`: `next_email_layout` redrawn 17 / skipped 3 (deleted cards,
   404) / failed 0; `card_slim` 120 cards, 76 pictures removed, 777 cards left (the 5-minute passes finish it). No "comment read

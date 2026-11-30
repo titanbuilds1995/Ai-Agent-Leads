@@ -838,6 +838,12 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-11-30 ~10:45am ET (Mac), RESUME HERE: pulled the comment reader + notice + card header (160879f). Tests pass, doctor 9 ok /
+  0 fail, `make comments-now` ran twice, nothing sent. No "comment read failed" in logs/cron.log. **Derrick Grant** (11041 SW 166th
+  Ter): his "Answer with" text became the NEXT EMAIL at 10:35am in Needs Me, written just BEFORE the header commit was pulled, so the
+  description still has the old one-block header; at **10:39:30am the card moved Needs Me → Skip with no engine comment** (no engine
+  run was active then, so it reads as a hand drag; not confirmed). Not moved back. The new header has not been seen live on any card
+  yet. Still failing every round: Medical board 1220751802973172 answers 404 (stage `card_files`), 7 deleted 1031 cards.
 - 2026-11-30 ~noon ET, RESUME HERE: **comment reader + organized notice built** (Decisions → Claude reads every card comment first;
   The NEXT EMAIL notice). Tested on fixtures only (2 tests; suite passes except the same 3 + test_webhook); never run with the live
   model: the first real reading is his next comment after the Mac pulls `claude/quirky-johnson-p4hpty`. Watch: `logs/` for "comment

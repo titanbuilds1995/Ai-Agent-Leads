@@ -130,11 +130,13 @@ def set_answer(conn, cfg: Any, asana, outreach_id: int, body: str, note: str = "
     elif not approved:
         asana.move(gid, needs_me_section(cfg, asana))
     if not quiet:
-        asana.comment(gid, (f"{NEXT_EMAIL} is on this card (below WHERE WE STAND). " + (note + " " if note else "")
-                            + ("It goes out at the next send round (you said to send it)." + (" Comment \"hold\" to stop it." if warm else
-                               " Drag the card out of Approved to stop it.") if approved else
-                               "Nothing sends until you drag this card to Approved" + (" (or comment \"send it\")" if warm else "")
-                               + ". Comment to change it, or edit the text between the EMAIL lines yourself.")))
+        # Rodrigo, 2026-11-30 ("the last comment we are making on Asana is very sloppy ... so I can glance at it and know exactly
+        # what's going on"): a headline with the status, the facts as short lines, then what he can do, one per line
+        asana.comment(gid, f"{NEXT_EMAIL} is on this card · " + ("APPROVED, goes out at the next send round" if approved else "NOT SENT, waiting on you")
+                      + (f"\n\n{note}" if note else "") + "\n\n"
+                      + ("▶ To stop it: " + ("comment \"hold\"." if warm else "drag the card out of Approved.") if approved else
+                         "▶ To send: drag this card to Approved" + (" (or comment \"send it\")" if warm else "") + ".\n"
+                         "✏️ To change: comment here, or edit the text between the EMAIL lines."))
     return gid
 
 

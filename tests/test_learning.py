@@ -59,6 +59,8 @@ def test_knowledge_reaches_the_revise_prompt_and_comments_become_lessons(loaded,
 
     class Spy(_LLM):
         def structured(self, purpose, system, user, schema, **kw):
+            if purpose == "comment_read":
+                return None
             seen["system"] = system
             return super().structured(purpose, system, user, schema)
     gid = next(iter(asana.tasks))

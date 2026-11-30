@@ -141,7 +141,17 @@ def line(review: dict[str, Any] | None) -> str:
             was = "; ".join(review.get("first") or [])[:300]
             return f"{MARK}: agrees after {review['rounds']} rewrite{'s' if review['rounds'] > 1 else ''}" + (f" (it pushed back on: {was})." if was else ".")
         return f"{MARK}: agrees. " + (review.get("why") or "")[:300]
-    what = "; ".join(review.get("problems") or [])[:500] or (review.get("why") or "")[:300]
+    # Rodrigo, 2026-11-30 ("very sloppy, I need it more organized so I can glance at it"): one objection per line, each cut at a
+    # word, never one run-on block chopped mid-sentence
+    probs = [_short(p) for p in (review.get("problems") or []) if str(p).strip()][:3]
+    what = ("\n" + "\n".join(f"   {i}. {p}" for i, p in enumerate(probs, 1))) if len(probs) > 1 else (" " + probs[0]) if probs \
+        else " " + _short(review.get("why") or "")
     if v == "HOLD":
-        return f"{MARK} says HOLD, this is your move: {what}"
-    return f"{MARK} still objects" + (f" after {review['rounds']} rewrite{'s' if review['rounds'] > 1 else ''}" if review.get("rounds") else "") + f": {what}"
+        return f"{MARK} says HOLD, this is your move:{what}"
+    return f"{MARK} still objects" + (f" after {review['rounds']} rewrite{'s' if review['rounds'] > 1 else ''}" if review.get("rounds") else "") + f":{what}"
+
+
+def _short(text: Any, limit: int = 200) -> str:
+    """One objection on one line, cut at a word."""
+    t = " ".join(str(text or "").split())
+    return t if len(t) <= limit else t[:limit].rsplit(" ", 1)[0].rstrip(",;:. ") + "…"

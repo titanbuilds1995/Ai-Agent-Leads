@@ -180,6 +180,8 @@ outreach:
   # Two agents on every answer (Rodrigo, 2026-11-12): Charles writes, a SECOND Claude call reads the whole thread + the draft and
   # pushes back on the logic (re-asking what they gave, not answering what they asked, wrong email for the moment). The writer
   # rewrites up to max_rounds times; what the reader still doubts is shown on the card and never goes out on its own.
+  comment_reader:           # Rodrigo, 2026-11-30: Claude reads every card comment in full first; keywords are the backup
+    enabled: true
   second_read:
     enabled: true
     max_rounds: 2

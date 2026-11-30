@@ -343,11 +343,10 @@ def post_follow_ups(conn, cfg: Any, asana, llm, after_days: int | None = None, l
             n["posted"] += 1
             n["cards"].append({"agent": agent.get("name"), "step": step, "body": body, "cleared": cleared, "why": (review or {}).get("why")})
             continue
-        sent = (row.get("sent_at") or "")[:10]
-        note = (f"FOLLOW-UP {step} of 3 · the first email went out {sent} and {first_name(agent.get('name'))} never answered; the house "
-                f"is still for sale. Same thread. Written by {'Charles (Claude)' if source == 'claude' else 'template'}. "
-                + second_read.line(review)
-                + ("" if go else " Drag to Approved to send it."))
+        note = (f"FOLLOW-UP {step} of 3 to {first_name(agent.get('name'))}\n"
+                f"• Why: no answer to our earlier email{'s' if step > 1 else ''}; the house is still for sale (checked today). Same thread.\n"
+                f"• Written by: {'Charles (Claude)' if source == 'claude' else 'template'}"
+                + (f"\n• {second_read.line(review)}" if second_read.line(review) else ""))
         gid = set_answer(conn, cfg, asana, row["id"], body, note=note.strip(), approved=go)
         if gid:
             _steps(conn, row["id"])

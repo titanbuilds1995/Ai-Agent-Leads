@@ -319,8 +319,12 @@ def route_comment(conn, cfg: Any, asana: Asana, t: dict[str, Any], where: str, c
     if verdict.offer_comment(conn, cfg, asana, llm, t["gid"], card, feedback):     # "offer 290k": his number, the offer email on this card
         n["offers_drafted"] = n.get("offers_drafted", 0) + 1
         return True
-    want = cr.classify(feedback)
     a = _cfg(cfg)
+    # Rodrigo, 2026-11-30: Claude reads the whole comment first; the keywords are the backup (comment_router.read)
+    rd = cr.read(llm, cfg, feedback, {"email_on_card": card.get("body"), "already_approved": where == a["approved"]})
+    want = rd["want"] if rd else cr.classify(feedback)
+    from . import card_chat as _cc
+    asks = rd["question"] if rd else _cc.is_question(feedback)
     nm = needs_me_section(cfg, asana)
     if "call" in want:
         n["calls"] += int(cr.call_card(conn, cfg, asana, card, feedback))
@@ -340,7 +344,7 @@ def route_comment(conn, cfg: Any, asana: Asana, t: dict[str, Any], where: str, c
         n["numbers"] += posted
         from . import card_chat
         chat = None
-        if card_chat.is_question(feedback):   # Rodrigo, 2026-10-27 (David Carlton): "give me an analysis and feedback", not just a table
+        if asks:   # Rodrigo, 2026-10-27 (David Carlton): "give me an analysis and feedback", not just a table
             try:
                 chat = card_chat.answer(conn, cfg, asana, llm, t, card, feedback, asana.comments(t["gid"]))
             except Exception as e:  # noqa: BLE001
@@ -354,7 +358,7 @@ def route_comment(conn, cfg: Any, asana: Asana, t: dict[str, Any], where: str, c
         nm = needs_me_section(cfg, asana)
         if where != nm:
             asana.move(t["gid"], nm)
-        if not cr.DICTATED_RE.search(" ".join(feedback)):
+        if not (rd["change"] if rd else cr.DICTATED_RE.search(" ".join(feedback))):
             return True
         # Rodrigo, 2026-10-29 (Juan Huice): "change the email … how are the subfloors doing" posted the numbers and stopped,
         # the email never changed. A comment that asks for numbers AND dictates a change gets both: fall through to the rewrite.
@@ -368,11 +372,11 @@ def route_comment(conn, cfg: Any, asana: Asana, t: dict[str, Any], where: str, c
         from . import card_chat
         tail = ("Holding it: nothing sends from here until you drag the card to Approved. The text is unchanged."
                 + (" Lead marked hot and a call card is on your board for tomorrow." if "call" in want else ""))
-        if card_chat.is_question(feedback):      # Rodrigo, 2026-10-27: a question gets an answer, not a "held"
+        if asks:      # Rodrigo, 2026-10-27: a question gets an answer, not a "held"
             _, comments = pending_feedback(asana, t["gid"])
             card_chat.answer(conn, cfg, asana, llm, t, card, feedback, comments, tail=tail)
         else:
-            asana.comment(t["gid"], tail)
+            asana.comment(t["gid"], tail + cr.understood(rd))
         if where == a["to_review"]:              # he touched it: it is not a fresh lead any more (Rodrigo, 2026-10-27)
             asana.move(t["gid"], nm)
         return True
@@ -383,7 +387,7 @@ def route_comment(conn, cfg: Any, asana: Asana, t: dict[str, Any], where: str, c
             asana.move(t["gid"], nm)
         return True
     from . import card_chat
-    if card_chat.is_question(feedback):
+    if asks:
         # Rodrigo, 2026-10-27 (David Carlton, Alex Castro): "tell me what you're seeing" on a card that also gets rewritten
         # was answered with a new email and no chat. A question gets its 💬 answer whatever else the comment triggers.
         try:
@@ -492,8 +496,11 @@ def lead_card_comment(conn, cfg: Any, asana: Asana, llm, t: dict[str, Any], wher
         if reply:
             _hold_reply(asana, reply, a, nr, "the offer on the lead card is the answer now")
         return
-    want = cr.classify(feedback)
-    question = card_chat.is_question(feedback)
+    # Rodrigo, 2026-11-30: Claude reads the whole comment first; the keywords are the backup (comment_router.read)
+    rd = cr.read(llm, cfg, feedback, {"next_email_waiting_on_card": (ans or {}).get("body"), "already_approved": where == a["approved"],
+                                      "first_email_already_sent": True})
+    want = rd["want"] if rd else cr.classify(feedback)
+    question = rd["question"] if rd else card_chat.is_question(feedback)
     if "call" in want:
         n["calls"] += int(cr.call_card(conn, cfg, asana, card, feedback))
     if "numbers" in want:
@@ -560,6 +567,8 @@ def lead_card_comment(conn, cfg: Any, asana: Asana, llm, t: dict[str, Any], wher
         return
     send_ask = ("send" in want or "send_after" in want or (re.search(r"\bsend\b", text, re.I) and not HOLD_WORDS_RE.search(text)))
     change = bool(cr.CHANGE_RE.search(text) or cr.DICTATED_RE.search(text) or "rewrite" in want and not question)
+    if rd:                      # his comment as Claude read it, not as the keywords sorted it
+        send_ask, change = bool(want & {"send", "send_after"}), rd["change"]
     if "send" in want or (send_ask and not change and not question):
         if ans:
             answers.approve(conn, cfg, asana, card["outreach_id"], gid)
@@ -582,9 +591,10 @@ def lead_card_comment(conn, cfg: Any, asana: Asana, llm, t: dict[str, Any], wher
         if where != nm:
             asana.move(gid, nm)
         return
-    if HOLD_WORDS_RE.search(text) and not change and ans:
+    if (("hold" in want and not question) if rd else HOLD_WORDS_RE.search(text)) and not change and ans:
         answers.hold(conn, cfg, asana, card["outreach_id"], gid)
-        asana.comment(gid, "Held: the NEXT EMAIL on this card stays in Needs Me until you drag it to Approved. The text is unchanged.")
+        asana.comment(gid, "Held: the NEXT EMAIL on this card stays in Needs Me until you drag it to Approved. The text is unchanged."
+                      + cr.understood(rd))
         return
     # Claude reads his comment first: a question gets its 💬 answer here, what he tells us about the lead is kept (lead note),
     # and the part that changes the answer to the agent (reply_change) is applied to the NEXT EMAIL below
@@ -624,7 +634,7 @@ def lead_card_comment(conn, cfg: Any, asana: Asana, llm, t: dict[str, Any], wher
     # that rewriter: it goes as written when he says send, else it stays untouched (number / terms change through "offer N ...").
     from .contact_guard import is_offer
     if ans and is_offer(ans["body"]):
-        if tells_to_send(text) or where == a["approved"]:
+        if (bool(want & {"send", "send_after"}) if rd else tells_to_send(text)) or where == a["approved"]:
             answers.approve(conn, cfg, asana, card["outreach_id"], gid)
             asana.comment(gid, "Sending the offer on this card as written (you said to send it): it goes out at the next send round. "
                                "Drag the card to Needs Me to stop it.")
@@ -637,8 +647,8 @@ def lead_card_comment(conn, cfg: Any, asana: Asana, llm, t: dict[str, Any], wher
                 asana.move(gid, nm)
         return
     # a change to the answer: rewrite the one on this card, or write it from the conversation when none is drafted yet
-    go = "send_after" in want or (answers.wants_send(text) and not question)
-    drag = where == a["approved"] and not go and not question and not NO_SEND_RE.search(text)   # approved, then commented
+    go = "send_after" in want or (not rd and answers.wants_send(text) and not question)
+    drag = where == a["approved"] and not go and not question and not (rd["no_send"] if rd else NO_SEND_RE.search(text))   # approved, then commented
     agent = db.row_to_dict(conn.execute("SELECT * FROM agents WHERE id=?", (row.get("agent_id"),)).fetchone()) or {}
     props = _props_for(conn, row)
     if ans:
@@ -905,8 +915,10 @@ def sync_feedback(conn, cfg: Any, asana: Asana, llm, gmail=None) -> dict[str, in
         out, problems = revise(conn, cfg, llm, card, feedback, props, is_reply=bool(card.get("reply_to")), routed=routed if isinstance(routed, list) else None)
         from .comment_router import classify as _classify
         from . import second_read as _sr
-        explicit = "send_after" in _classify(feedback)          # he said what to write AND "send it": his go-ahead for this rewrite
-        drag = not explicit and approved_then_commented(comments) and not NO_SEND_RE.search(" ".join(feedback))
+        from .comment_router import read as _read
+        rd = _read(llm, cfg, feedback)                           # the same reading route_comment used (kept for the round)
+        explicit = "send_after" in (rd["want"] if rd else _classify(feedback))   # what to write AND "send it": his go-ahead for this rewrite
+        drag = not explicit and approved_then_commented(comments) and not (rd["no_send"] if rd else NO_SEND_RE.search(" ".join(feedback)))
         second = None
         if out and not problems and (explicit or drag):         # it is about to go without another look: the second reader first
             out, second = proofread(conn, cfg, llm, card, out, feedback, props, bool(card.get("reply_to")),

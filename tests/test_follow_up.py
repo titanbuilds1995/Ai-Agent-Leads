@@ -200,3 +200,41 @@ def test_follow_up_never_says_when_and_stop_doing_is_a_rewrite():
          "hey we sent you an email a while back so remake the email and show it to me")
     assert cr.classify([t]) == {"rewrite"} and not approvals.HOLD_WORDS_RE.search(t)
     assert approvals.HOLD_WORDS_RE.search("stop") and approvals.HOLD_WORDS_RE.search("stop, don't send this")
+
+
+def test_claude_reads_the_comment_before_the_keywords(cfg):
+    """Rodrigo, 2026-11-30: his comment is read in full by Claude; the keyword sort is only the backup."""
+    from titan import comment_router as cr
+
+    class LLM:
+        available = True
+        def __init__(self, out): self.out, self.calls = out, 0
+        def structured(self, purpose, *a, **k):
+            assert purpose == "comment_read"
+            self.calls += 1
+            return self.out
+    base = {"change_email": False, "question": False, "numbers": False, "call": False, "double_check": False, "hold": False, "read_as": "You want X."}
+    cr._reads.clear()
+    # a voice note with "stop" and "send" in it: a rewrite he wants to SEE, never a hold and never a send
+    llm = LLM({**base, "send": "no", "change_email": True})
+    rd = cr.read(llm, cfg, ["what we need to stop doing is mentioning the date, just send a follow-up like hey, remake it and show it to me"])
+    assert rd["want"] == {"rewrite"} and rd["no_send"] and rd["change"] and "You want X." in cr.understood(rd)
+    cr.read(llm, cfg, ["what we need to stop doing is mentioning the date, just send a follow-up like hey, remake it and show it to me"])
+    assert llm.calls == 1                                                    # one reading per comment per round
+    assert cr.read(LLM({**base, "send": "after_rewrite", "change_email": True}), cfg, ["ask about the roof and send it"])["want"] == {"rewrite", "send_after"}
+    # guards the model cannot talk past: a price never goes straight out, "don't send" never sends
+    assert cr.read(LLM({**base, "send": "after_rewrite", "change_email": True}), cfg, ["tell him 250k works and send it"])["want"] == {"rewrite"}
+    assert cr.read(LLM({**base, "send": "as_written"}), cfg, ["this reads fine but don't send it until I call him"])["want"] == {"hold"}
+    assert cr.read(LLM({**base, "send": "as_written"}), cfg, ["yeah that one is fine with me, let it go out"])["want"] == {"send"}
+    assert cr.read(LLM({**base, "send": "not_said", "question": True}), cfg, ["what did we send this guy last time"])["want"] == {"hold"}
+    assert cr.read(LLM({**base, "send": "not_said", "numbers": True}), cfg, ["where do we need to be on this one"])["want"] == {"numbers"}
+    # no reading → keywords: a bare go-ahead, an unusable answer, Claude unreachable
+    assert cr.read(LLM({**base, "send": "no"}), cfg, ["send it"]) is None
+    assert cr.read(LLM({"body": "x"}), cfg, ["make it shorter please"]) is None
+    assert cr.read(None, cfg, ["make it shorter please"]) is None
+
+
+def test_second_read_objections_are_one_per_line():
+    from titan import second_read
+    line = second_read.line({"verdict": "FIX", "rounds": 2, "problems": ["first thing " * 40, "second thing"]})
+    assert "still objects after 2 rewrites:" in line and "\n   1. first thing" in line and "\n   2. second thing" in line and "…" in line

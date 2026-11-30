@@ -155,6 +155,96 @@ def classify(feedback: list[str]) -> set[str]:
     return out
 
 
+# ---- Claude reads the comment first (Rodrigo, 2026-11-30: "it's much better for it to read my commands, because that's how we
+# can talk back and forth"). The keyword sort above misfiled a voice note again and again ("stop doing X" = hold, a bare "send"
+# = hold, "numbers" = rewrite). Now every comment that is not a bare go-ahead ("send it", 👍) is read in full by Claude (paid API,
+# pennies), and its reading decides; the keywords are only the backup when Claude is unreachable or the switch is off
+# (`outreach.comment_reader.enabled`). Guards that stay whatever the model says: an explicit "don't send" never sends, and a
+# comment with a dollar figure never goes straight out after a rewrite.
+READ_SCHEMA = {"type": "object", "additionalProperties": False,
+               "required": ["send", "change_email", "question", "numbers", "call", "double_check", "hold", "read_as"],
+               "properties": {"send": {"type": "string", "enum": ["as_written", "after_rewrite", "no", "not_said"]},
+                              "change_email": {"type": "boolean"}, "question": {"type": "boolean"}, "numbers": {"type": "boolean"},
+                              "call": {"type": "boolean"}, "double_check": {"type": "boolean"}, "hold": {"type": "boolean"},
+                              "read_as": {"type": "string"}}}
+READ_SYSTEM = """Rodrigo runs a real-estate acquisitions desk. He leaves comments (often dictated by voice: filler words, "uh",
+run-on sentences, typos) on an Asana card that holds an email his assistant Charles is about to send to a listing agent. Read the
+WHOLE comment for what he means and say what he wants done. Never go by single words: "what we need to stop doing is mentioning
+the date ... remake the email" is a request to CHANGE the email, not to stop or hold it; "just send a follow-up like hey ..." is
+him describing the email he wants written, not an order to send what is on the card.
+
+Fields:
+- change_email: he wants the email on the card written, rewritten or changed in any way (wording, content, a new question, a
+  different approach), or he dictates what it should say.
+- send: "as_written" = he approves sending the email exactly as it is now, and asks for nothing else. "after_rewrite" = he asks
+  for a change AND plainly says to send it once changed, with no condition, no later time and no price or offer in the comment.
+  "no" = he says not to send it (yet). "not_said" = he did not say either way. "show it to me", "let me see it" = "no".
+- hold: he tells us to hold, wait, pause or not send this email, and asks for no change.
+- question: he asks US something he wants answered on the card (about the lead, the house, what was sent, what we think).
+- numbers: he asks for the numbers, comps, ARV, repairs, the analysis, a bottom line, or what price to offer.
+- call: he says he will call the agent, to mark the lead hot, or to put it on his call list.
+- double_check: he asks us to double-check or confirm a fact (is this their listing, is that right).
+- read_as: ONE short plain sentence, to him, of what you understood ("You want the email rewritten without the date, and to see
+  it before it goes."). Under 30 words.
+A rule he states for the future ("make that a rule moving forward") does not change these fields."""
+_NEVER_SEND_RE = re.compile(r"\b(?:don'?t|do not|never|not ready to) (?:send|approve)\b|\bnot approved\b|[❌🛑🚫✋👎]", re.I)
+_MONEY_RE = re.compile(r"\$\s?\d|\b\d+(?:[.,]\d+)?\s?k\b|\b\d{3},\d{3}\b", re.I)
+_reads: dict[tuple, dict | None] = {}
+
+
+def read(llm, cfg: Any, feedback: list[str], state: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """Claude's reading of his comment: {"want": the same set classify() gives, "question", "change", "no_send", "why"}.
+    None = use the keywords (reader off, Claude unreachable, an unusable answer, or a bare go-ahead that needs no reading)."""
+    text = " ".join(feedback).strip()
+    if not text or llm is None or not getattr(llm, "available", False) or plain_go_ahead(text):
+        return None
+    try:
+        if not cfg.get("outreach.comment_reader.enabled", True):
+            return None
+    except Exception:  # noqa: BLE001
+        return None
+    key = tuple(feedback)
+    if key in _reads:
+        return _reads[key]
+    import json
+    out = None
+    try:
+        out = llm.structured("comment_read", READ_SYSTEM, json.dumps({"his_comments_oldest_first": feedback, "card": state or {}},
+                                                                     ensure_ascii=False, default=str), READ_SCHEMA, max_tokens=300)
+    except Exception as e:  # noqa: BLE001
+        log.warning("comment read failed (%s); using the keywords", e)
+    if not isinstance(out, dict) or out.get("send") not in ("as_written", "after_rewrite", "no", "not_said") or "change_email" not in out:
+        return None            # not cached: the next round asks again
+    change = bool(out.get("change_email"))
+    never = bool(_NEVER_SEND_RE.search(text))
+    no_send = never or out["send"] == "no" or bool(out.get("hold"))
+    want: set[str] = set()
+    for k, w in (("numbers", "numbers"), ("call", "call"), ("double_check", "check")):
+        if out.get(k):
+            want.add(w)
+    if change:
+        want.add("rewrite")
+        if out["send"] == "after_rewrite" and not no_send and not _MONEY_RE.search(text) and not want & {"numbers", "check"}:
+            want.add("send_after")
+    elif out["send"] == "as_written" and not no_send and not want & {"numbers", "check"}:
+        want.add("send")
+    elif (no_send or out.get("question")) and not want & {"numbers", "check"}:
+        want.add("hold")                       # a no, a wait, or a bare question: nothing moves (a question is answered)
+    if not want:
+        want.add("rewrite")                    # same default as the keywords: something he said about the email
+    res = {"want": want, "question": bool(out.get("question")), "change": change, "no_send": no_send,
+           "why": " ".join(str(out.get("read_as") or "").split())[:240]}
+    if len(_reads) > 500:
+        _reads.clear()
+    _reads[key] = res
+    return res
+
+
+def understood(rd: dict[str, Any] | None) -> str:
+    """The line that tells him how his comment was read, so a misread shows at a glance."""
+    return f"\n\n📖 How I read your comment: {rd['why']} If that is not what you meant, say it another way." if rd and rd.get("why") else ""
+
+
 def card_props(conn, outreach_id: int) -> list[dict[str, Any]]:
     import json
     row = conn.execute("SELECT property_ids FROM outreach WHERE id=?", (outreach_id,)).fetchone()

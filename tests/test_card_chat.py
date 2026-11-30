@@ -15,6 +15,8 @@ class ChatLLM:
         self.out, self.calls = out, []
 
     def structured(self, purpose, system, user, schema, **k):
+        if purpose == "comment_read":      # the comment reader has its own test; None = keywords, as before it existed
+            return None
         self.calls.append((purpose, json.loads(user)))
         return self.out if purpose == "card_chat" else None
 

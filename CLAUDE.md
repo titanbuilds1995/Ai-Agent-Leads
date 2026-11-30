@@ -809,12 +809,34 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   unchanged"). Now "stop doing / saying / mentioning …", "remake", "redo", "redraft" are a rewrite (`comment_router.CHANGE_RE`), and
   "stop" + a verb is not a hold (`approvals.HOLD_WORDS_RE`). The card comments are NOT a live chat: the Mac reads them every 5 minutes
   (8am–7pm ET) and sorts each by keywords before Claude reads it.
+- **Claude reads every card comment first; keywords are the backup (Rodrigo, 2026-11-30: "it's much better for it to read my
+  commands, because that's how we can talk back and forth")**: `comment_router.read()` (purpose `comment_read`, paid API, pennies,
+  one call per comment per round; config `outreach.comment_reader.enabled`). On the house boards (`route_comment` for first-email
+  cards, `lead_card_comment` for leads) his comment is read in full and Claude says what he wants: change the email / send as written
+  / send after the rewrite / hold / a question / numbers / call / double-check, plus one "read as" sentence. That reading replaces the
+  keyword sort (`classify`, `HOLD_WORDS_RE`, `tells_to_send`, `NO_SEND_RE`), which only runs when Claude is unreachable, the answer is
+  unusable, or the comment is a bare go-ahead ("send it", 👍: no call spent). Guards the model cannot talk past: an explicit
+  "don't send" never sends; a comment with a dollar figure never goes straight out after a rewrite. A "Held" answer now ends with
+  "📖 How I read your comment: …" so a misread shows. NOT changed: dictated emails ("Answer with: …"), "offer 290k" and the offer
+  parser still go first by their own rules; the 1031 boards, Follow Up column and warm-board paths use the same two handlers or
+  their own readers as before.
+- **The NEXT EMAIL notice is laid out to be glanced at (Rodrigo, 2026-11-30: "very sloppy, I need it to be more organized so I can
+  glance at it and know exactly what's going on")**: headline "NEXT EMAIL is on this card · NOT SENT, waiting on you" (or "APPROVED,
+  goes out at the next send round"), then the note as short "•" lines (FOLLOW-UP n of 3 to <name> / Why / Written by / ⚖️ Second
+  read), then "▶ To send" and "✏️ To change" on their own lines (`answers.set_answer`, `follow_up` note). The second reader's
+  objections are numbered, one per line, max 3, each cut at a word (`second_read.line` / `_short`), never one block chopped
+  mid-sentence. The comment still starts "NEXT EMAIL is on this card" (approvals reads that prefix).
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
 - (none)
 
 ## Current status
+- 2026-11-30 ~noon ET, RESUME HERE: **comment reader + organized notice built** (Decisions → Claude reads every card comment first;
+  The NEXT EMAIL notice). Tested on fixtures only (2 tests; suite passes except the same 3 + test_webhook); never run with the live
+  model: the first real reading is his next comment after the Mac pulls `claude/quirky-johnson-p4hpty`. Watch: `logs/` for "comment
+  read failed", a "📖 How I read your comment" line that is wrong, and any card that went to Approved from a comment that did not
+  plainly say send. Not done: the other engine comments ("Revised based on your comment…", offer / numbers notices) keep their old layout.
 - 2026-11-30 ~11am ET, RESUME HERE: **Mac is back on** (follow-ups drafted 8:28am, comments handled 10:15am). Derrick Grant's card:
   his comment was read as a hold because of the word "stop"; fixed, plus the no-dates follow-up rule (Decisions → A follow-up never
   says WHEN). 1 test; suite passes except the same 3 + test_webhook. By hand: posted "Answer with: …" on his card so the Mac makes it

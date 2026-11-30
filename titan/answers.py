@@ -140,6 +140,55 @@ def set_answer(conn, cfg: Any, asana, outreach_id: int, body: str, note: str = "
     return gid
 
 
+LAYOUT = 2      # Rodrigo, 2026-11-30: the NEXT EMAIL header on the card as a headline + short list
+
+
+def refresh_layout(conn, cfg: Any, asana, limit: int = 200) -> dict[str, int]:
+    """Rodrigo, 2026-11-30 ("apply this to all of the active cards that are on right now"): every card that has a NEXT EMAIL
+    waiting is redrawn once in the new layout. Only the description changes: the email text stays what the card says now (his
+    hand edits kept), nothing moves, nothing sends, no comment. Once per card (`card_format`, key "next:<gid>")."""
+    from .approvals import _squash_text, parse_card
+    from .util import now_utc
+    n = {"redrawn": 0, "skipped": 0, "failed": 0}
+    rows = [db.row_to_dict(r) for r in conn.execute(
+        "SELECT o.id, o.asana_task_id, o.body FROM outreach o LEFT JOIN card_format f ON f.gid='next:' || o.asana_task_id "
+        "WHERE o.asana_task_id IS NOT NULL AND COALESCE(o.answer_draft,'')<>'' AND (f.version IS NULL OR f.version<>?) ORDER BY o.id",
+        (LAYOUT,)).fetchall()]
+    if not rows:
+        return n
+    asana = _warm_aware(cfg, asana)
+    for r in rows:
+        if n["redrawn"] >= limit:
+            break
+        gid, done = r["asana_task_id"], True
+        try:
+            try:
+                t = asana.task(gid, "name,notes,completed")
+            except TypeError:          # a client without the fields argument
+                t = asana.task(gid)
+            ans = pending(conn, r["id"])
+            row, agent, props = lead_of(conn, r["id"])
+            if not t or t.get("completed") or not ans or not row:
+                n["skipped"] += 1
+            else:
+                card = parse_card(t.get("notes") or "")
+                body = ans["body"]
+                if card and card.get("body") and _squash_text(card["body"]) != _squash_text(r.get("body") or ""):
+                    body = card["body"]            # what the card says is what sends (he may have edited the lines himself)
+                render(conn, cfg, asana, gid, t.get("notes") or "", r["id"],
+                       {"to": row.get("to_address") or agent.get("email") or "", "subject": answer_subject(row, props), "body": body,
+                        "note": ans.get("note") or ""})
+                n["redrawn"] += 1
+        except Exception as e:  # noqa: BLE001 — a deleted card (404) or an Asana hiccup: try again next round
+            done = "404" in str(e)
+            n["failed" if not done else "skipped"] += 1
+            log.warning("next-email layout on %s: %s", gid, e)
+        if done:
+            conn.execute("INSERT OR REPLACE INTO card_format(gid, version, at) VALUES (?,?,?)", (f"next:{gid}", LAYOUT, now_utc().isoformat()))
+    conn.commit()
+    return n
+
+
 def approve(conn, cfg: Any, asana, outreach_id: int, gid: str) -> None:
     """Rodrigo said send it: the answer on the lead card goes out at the next send round."""
     from .approvals import _cfg

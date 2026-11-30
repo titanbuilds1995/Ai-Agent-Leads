@@ -260,3 +260,25 @@ def test_next_email_header_on_the_card_is_a_short_list():
     assert "<strong>NEXT EMAIL · NOT SENT YET · waiting on you</strong>" in html and "<li>Why: x</li>" in html and "<li>↳ 1. y</li>" in html
     card = parse_card(plain_from_html(html))
     assert card["subject"] == "Re: Q" and card["body"].startswith("Good morning D") and card["outreach_id"] == 7
+
+
+def test_cards_already_on_the_board_are_redrawn_once_in_the_new_layout(loaded, cfg, tmp_path, monkeypatch):
+    """Rodrigo, 2026-11-30: "apply this to all of the active cards that are on right now"."""
+    from titan.answers import pending, refresh_layout
+    asana, s = _sent(loaded, cfg, tmp_path, monkeypatch)
+    post_follow_ups(loaded, cfg, asana, None)
+    cards = [t for t in asana.tasks.values() if parse_card(t["notes"]) and pending(loaded, parse_card(t["notes"])["outreach_id"])]
+    assert cards
+    old_note = "FOLLOW-UP 2 of 3 · the first email went out 2026-11-16 and Eddy never answered. ⚖️ Second read still objects: x Drag to Approved to send it."
+    oid = parse_card(cards[0]["notes"])["outreach_id"]
+    loaded.execute("UPDATE outreach SET answer_note=? WHERE id=?", (old_note, oid))
+    edited = cards[0]["notes"].replace("Good morning", "Good afternoon", 1)       # his hand edit on the card
+    asana.tasks[cards[0]["gid"]]["notes"] = edited
+    where, stories = dict(asana.where), {g: list(v) for g, v in asana.stories.items()}
+    out = refresh_layout(loaded, cfg, asana)
+    assert out["redrawn"] == len(cards) and out["failed"] == 0
+    notes = asana.tasks[cards[0]["gid"]]["notes"]
+    assert "NEXT EMAIL · NOT SENT YET · waiting on you" in notes and "Drag to Approved to send it." not in notes
+    assert parse_card(notes)["body"].startswith("Good afternoon") and parse_card(notes)["outreach_id"] == oid
+    assert asana.where == where and {g: list(v) for g, v in asana.stories.items()} == stories      # nothing moved, no comment
+    assert refresh_layout(loaded, cfg, asana)["redrawn"] == 0                                        # once per card

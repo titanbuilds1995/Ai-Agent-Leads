@@ -831,7 +831,11 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   you", then a list (what it is / Why / Written by / ⚖️ Second read with "↳ 1." objections / Send it / Change it), then the plain
   To / Subject / EMAIL block (`conversations.lead_card_html`, `note_lines`; an old one-paragraph note is split too). It stays on
   top because the sender reads the FIRST To / Subject / EMAIL block on the card. Cards are redrawn when their answer is next
-  written or the lead board refreshes them; older follow-up cards keep the old look until then.
+  written or the lead board refreshes them. **Cards already on the board (Rodrigo, same day: "apply this to all of the active
+  cards that are on right now")**: `answers.refresh_layout`, stage `next_email_layout` in the comments pass and the approvals
+  round, redraws every card with a NEXT EMAIL waiting once (`card_format` key "next:<gid>"): description only, the email text on
+  the card kept (his hand edits), nothing moved, no comment. The engine's OLD comments are not rewritten (only new ones get the
+  new layout).
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
@@ -844,6 +848,10 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   description still has the old one-block header; at **10:39:30am the card moved Needs Me → Skip with no engine comment** (no engine
   run was active then, so it reads as a hand drag; not confirmed). Not moved back. The new header has not been seen live on any card
   yet. Still failing every round: Medical board 1220751802973172 answers 404 (stage `card_files`), 7 deleted 1031 cards.
+- 2026-11-30 ~1pm ET, RESUME HERE: **one-time redraw of every card with a NEXT EMAIL waiting built** (`answers.refresh_layout`,
+  1 test; suite passes except the same 3 + test_webhook). Not run live: it runs at the Mac's first comments pass after it pulls
+  `claude/quirky-johnson-p4hpty` (`make comments-now`). Watch: the output's `next_email_layout` counts (redrawn / failed) and one
+  card by eye (headline + list, email text unchanged).
 - 2026-11-30 ~noon ET, RESUME HERE: **comment reader + organized notice built** (Decisions → Claude reads every card comment first;
   The NEXT EMAIL notice). Tested on fixtures only (2 tests; suite passes except the same 3 + test_webhook); never run with the live
   model: the first real reading is his next comment after the Mac pulls `claude/quirky-johnson-p4hpty`. Watch: `logs/` for "comment

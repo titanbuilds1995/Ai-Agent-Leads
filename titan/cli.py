@@ -695,6 +695,8 @@ def cmd_comments(cfg, args):
             out[name] = {"error": str(e)[:200]}
 
     stage("feedback", lambda: sync_feedback(conn, cfg, asana, c["llm"], c["gmail"]))   # gmail here only sends HIM a test copy when he asks
+    from .answers import refresh_layout as next_email_layout
+    stage("next_email_layout", lambda: next_email_layout(conn, cfg, asana))   # 2026-11-30: cards with a NEXT EMAIL waiting, redrawn once in the short-list layout
     conn.commit()
     from .follow_up_column import work as follow_up_column
     stage("follow_up_column", lambda: follow_up_column(conn, cfg, asana, c["llm"]))   # 2026-11-24: his Follow Up column (writes; sending stays with the round)
@@ -753,6 +755,8 @@ def cmd_approvals(cfg, args):
         alert_gmail_down(cfg, asana, int(out["send"]["waiting"]))
     stage("feedback", lambda: sync_feedback(conn, cfg, asana, c["llm"], c["gmail"]))
     from .house_card import refresh_cards as refresh_house_cards
+    from .answers import refresh_layout as next_email_layout
+    stage("next_email_layout", lambda: next_email_layout(conn, cfg, asana))   # 2026-11-30: same, in the full round
     from .card_fields import sync as card_fields
     stage("card_fields", lambda: card_fields(conn, cfg, asana, limit=int(cfg.get("outreach.asana.card_fields_per_round", 300))))   # 2026-11-19: Phone + Address fields on every card
     stage("house_card_format", lambda: refresh_house_cards(conn, cfg, asana, limit=int(cfg.get("outreach.asana.house_cards_per_round", 400))))   # 2026-11-12: older house cards in the 1031 layout, once each, all in one round (Rodrigo: do the older cards too)

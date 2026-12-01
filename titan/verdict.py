@@ -196,11 +196,12 @@ def market_test(s: dict[str, Any], cfg: Any) -> list[str]:
 
 
 def by_rules(s: dict[str, Any], cfg: Any, faults: list[str], photos: dict[str, Any] | None = None) -> dict[str, Any]:
-    """The bottom line without Claude: conservative on purpose (the LOWER half of the sales sets the resale)."""
+    """The bottom line without Claude: conservative on purpose (the plain median of the sales, the low end of the engine's
+    resale range, sets the resale; not its own rule any more, so the card and this agree)."""
     p, n = s["p"], s["numbers"]
     lp, sq = int(p.get("list_price") or 0), p.get("sqft") or 0
-    priced = sorted(c["ppsf"] for c in s.get("comps") or [] if c.get("ppsf"))
-    arv = int(median(priced[:max(1, (len(priced) + 1) // 2)]) * sq) if priced and sq else int(n.get("arv") or 0)
+    from . import comps_engine as ce                       # the same rule as the card: the low end of the engine's resale range
+    arv = int(ce.arv(p, [dict(c) for c in s.get("comps") or []]).get("arv_low") or n.get("arv_low") or n.get("arv") or 0) if sq else int(n.get("arv") or 0)
     repairs = int(n.get("repairs") or 0)
     if photos:
         repairs = max(repairs, int((photos.get("repairs_low", 0) + photos.get("repairs_high", 0)) / 2))
@@ -270,7 +271,7 @@ def _facts(s: dict[str, Any], feedback: list[str], analysis: str, photos: dict[s
         "house": {k: p.get(k) for k in ("street", "city", "zip", "county", "property_type", "units", "beds", "baths", "sqft", "lot_sqft",
                                         "year_built", "list_price", "original_list_price", "price_cuts", "days_on_market", "photos_count")}
                  | {"listing_remarks": (p.get("remarks") or "")[:2500]},
-        "engine_numbers": {k: n.get(k) for k in ("arv", "arv_basis", "repairs", "repair_tier", "ratio", "ratio_source", "flipper", "fee",
+        "engine_numbers": {k: n.get(k) for k in ("arv", "arv_low", "arv_basis", "repairs", "repair_tier", "ratio", "ratio_source", "flipper", "fee",
                                                  "ours", "gap", "gap_pct", "rent", "noi", "cap_at_ask", "cap_prices")},
         "comps": [{"address": c.get("address"), "sold": str(c.get("sold_date") or "")[:10], "price": c.get("sold_price"), "sqft": c.get("sqft"),
                    "ppsf": round(c["ppsf"]) if c.get("ppsf") else None, "beds": c.get("beds"), "year_built": c.get("year_built"),

@@ -115,7 +115,13 @@ def _numbers(p: dict[str, Any]) -> list[str]:
         out.append(f"<li>ARV {_e(_money(arv))} · <strong>looks too high, don't trust it</strong> (bad comps or bad square footage)</li>")
     elif arv:
         basis = f"{p['comp_count']} sales" if p.get("comp_count") else method.replace("_", " ") or "estimate"
-        out.append(f"<li><strong>ARV {_e(_money(arv))}</strong> · {_e(basis)}</li>")
+        rng = _notes(p).get("range") or []
+        if len(rng) == 2 and rng[0] and rng[1] and rng[0] < rng[1]:   # typical sale of this kind .. fixed up (comps_engine.arv)
+            out.append(f"<li><strong>Resale {_e(_money(rng[0]))} to {_e(_money(rng[1]))}</strong> · typical sale to fixed up · {_e(basis)}</li>")
+        else:
+            out.append(f"<li><strong>ARV {_e(_money(arv))}</strong> · {_e(basis)}</li>")
+        for d in (_notes(p).get("drivers") or [])[:3]:
+            out.append(f"<li>↳ {_e(d)}</li>")
     else:
         out.append("<li>ARV: not valued yet</li>")
     if p.get("repair_cost"):
@@ -124,6 +130,16 @@ def _numbers(p: dict[str, Any]) -> list[str]:
         pct = f" · {mao / lp:.0%} of asking" if lp else ""
         out.append(f"<li><strong>Internal MAO {_e(_money(mao))}</strong>{pct}</li>")
     return out
+
+
+def _notes(p: dict[str, Any]) -> dict[str, Any]:
+    n = p.get("comp_notes")
+    if isinstance(n, str):
+        try:
+            n = json.loads(n) if n.strip() else {}
+        except ValueError:
+            n = {}
+    return n if isinstance(n, dict) else {}
 
 
 def comp_note_lines(notes: Any) -> list[str]:

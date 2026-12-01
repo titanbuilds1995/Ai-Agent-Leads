@@ -867,12 +867,31 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   Fresh Leads with no comment is shown "Moved, no call marked" and does not count toward the 25. The engine never writes this
   field. Not built: calls on the live board page, the Warm Leads board (the field is only on the MLS board), a second call to the same
   agent on a later day (he would set the field blank and Yes again).
+- **Comps fixes: one resale rule, a range, tested against his own prices (Rodrigo, 2026-12-01: "improve our engine that runs
+  comparables and gives me the number up top, it's had a lot of errors")**: in `titan/comps_engine.py`: (1) `arv()` is the ONE rule
+  for the engine, the snapshot, the rules-only bottom line (`verdict.by_rules`, which had its own bottom-half rule) and the back-test;
+  it returns `arv_low` (plain median of the same sales) .. `arv` (fixed up) and `drivers` (the 2–3 sales behind it). (2) A sale with
+  no coordinates only counts at the widest radius (it used to pass every radius). (3) The house's own earlier sale is never a comp.
+  (4) Older sales are moved to today's prices when the area's $/sf moved (`market_trend`: last 6 months vs the 6 before, 6+ sales
+  each, capped 1% a month; `time_adjust` is in the loop's tuning grid, so real sales decide if it stays). (5) Pool and baths count in
+  the similarity ranking; a note when most sales have a pool and the house does not. Card (before a bottom line exists): "Resale $X
+  to $Y · typical sale to fixed up" + "↳" lines for the sales behind it (`comp_notes.range` / `drivers`). Snapshot: extra row "Resale
+  if it sells like the typical one". Daily loop: `arv_test` values houses that really SOLD renovated with the card's own rule and
+  reports the lean ("ARV check: … runs about N% HIGH"), in `make comps-loop` / `comps-check` and the morning report. **`make
+  comps-vs-me`** (Mac, reads only, `reports/comps_vs_me.csv`): every house he priced (offers sent, price decisions) next to the
+  engine's MAO and the bottom line's offer, with the lean and the miss per comps grade. Not built: auto-correcting the ARV by the
+  measured lean (his call once the numbers are in); a dollar adjustment for pool / baths (ranking only).
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
 - (none)
 
 ## Current status
+- 2026-12-01 ~midday ET, RESUME HERE: **comps engine fixes built** (Decisions → Comps fixes). Tested on fixtures only (1 new test;
+  suite passes except the same 3 + test_webhook). NOT run on real data: the cloud has no database. On the Mac, after pulling
+  `claude/modest-volta-7ff5rt`: `make comps-vs-me` (engine vs his prices), `make comps-check` (accuracy + the new ARV check), then
+  `make comps-loop` re-values the board. Cards already on the board keep the old ARV line until they are redrawn. Waiting on Rodrigo:
+  2–3 cards where the number was wrong, and the comps-vs-me output, to decide the next fix (e.g. shading the ARV by the measured lean).
 - 2026-12-01 ~10:20am ET (Mac): pulled the Called? field change (5fe8e6f, fast-forward; this branch IS the repo's default). Tests
   pass, doctor 9 ok / 0 fail (first try: Anthropic "Connection error", fine on the re-run). `end-of-day --print` (nothing sent): "Who
   you called" lists 3 cards marked Yes: Innocent Ville 9:28am, Melissa Sanchez 10:02am (card in Skip), Raquel Barrera Ramirez 10:05am.

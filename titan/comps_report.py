@@ -169,7 +169,7 @@ def build(conn, cfg: Any, property_id: int, comps_fn: Callable[[dict[str, Any]],
     tier = v.get("repair_tier") or repair_tier(p.get("remarks") or "", cfg["repairs"].get("default_tier", "moderate"))
     repairs = 0 if land else int(v.get("repair_cost") or repair_cost(p, tier, cfg) or 0)
     est = ce.arv(p, comps, sel["params"])
-    arv, arv_basis = est["arv"], est["basis"]
+    arv, arv_basis, arv_low = est["arv"], est["basis"], est.get("arv_low")
     g = ce.grade(p, sel)
     comp_check = [ce.grade_line(g)]
     if sel["product"]:
@@ -188,7 +188,7 @@ def build(conn, cfg: Any, property_id: int, comps_fn: Callable[[dict[str, Any]],
     for pct in ("p25", "median", "p75"):
         ratios[pct] = lookup(path, p.get("county"), p.get("zip"), p.get("property_type"), arv or 0, pct, p.get("city")) if arv else None
     mid = ratios["median"] or (buy_ratio(p, arv, cfg) if arv else None)
-    numbers: dict[str, Any] = {"arv": arv, "arv_basis": arv_basis, "repairs": repairs, "repair_tier": "none (land)" if land else tier,
+    numbers: dict[str, Any] = {"arv": arv, "arv_low": arv_low if arv == est["arv"] else None, "arv_basis": arv_basis, "repairs": repairs, "repair_tier": "none (land)" if land else tier,
                                "fee": fee, "land": land}
     lp = int(p.get("list_price") or 0)
     if arv and mid:
@@ -384,6 +384,8 @@ def number_rows(s: dict[str, Any]) -> list[list[str]]:
     n = s["numbers"]
     label = "Land value (what it sells for as a lot)" if n.get("land") else "Exit: resale after rehab (ARV)"
     rows = [[label, f"{money(n['arv'])} ({n['arv_basis']})" if n.get("arv") else "not enough sales"]]
+    if n.get("arv") and n.get("arv_low") and n["arv_low"] < n["arv"] and not n.get("land"):
+        rows.append(["Resale if it sells like the typical one", f"{money(n['arv_low'])} (plain median of the same sales)"])
     if not n.get("land"):
         rows.append(["Repairs (estimate)", f"{money(n['repairs'])} ({n['repair_tier']} tier)"])
     if n.get("flipper") is not None:

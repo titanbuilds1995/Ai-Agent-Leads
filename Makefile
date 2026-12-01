@@ -1,5 +1,5 @@
 PY := .venv/bin/python
-.PHONY: live-board follow-up-audit comments-now deck deck-list medical medical-list product-clean product-clean-list condition-check condition-list deliverability verify-list buyers-contacts-email buyers-contacts buyers-status buyers-area buyers-build clean-board clean-board-list site-1031 om-strays om-links buyer-brief commercial-round commercial-sheets commercial commercial-sample commercial-offline follow-ups eod-report comps-loop comps-check claude-login claude-check approvals-now setup test init-db run-daily check-replies report status install-cron webhook gmail-auth gmail-test doctor dashboard sync-dashboard demo clean-demo
+.PHONY: comps-vs-me live-board follow-up-audit comments-now deck deck-list medical medical-list product-clean product-clean-list condition-check condition-list deliverability verify-list buyers-contacts-email buyers-contacts buyers-status buyers-area buyers-build clean-board clean-board-list site-1031 om-strays om-links buyer-brief commercial-round commercial-sheets commercial commercial-sample commercial-offline follow-ups eod-report comps-loop comps-check claude-login claude-check approvals-now setup test init-db run-daily check-replies report status install-cron webhook gmail-auth gmail-test doctor dashboard sync-dashboard demo clean-demo
 
 setup:            ## create venv + install deps (python3.11)
 	test -d .venv || uv venv --python 3.11 .venv || python3.11 -m venv .venv
@@ -121,6 +121,9 @@ learn-check:      ## print what the loop learned so far (scorecard, playbook, we
 
 comps-loop:       ## comp-quality loop now: back-test the comp rules on real sales, tune, re-value the board, Claude review
 	$(PY) -m titan.cli comps-loop
+
+comps-vs-me:      ## the engine's numbers next to the prices Rodrigo set himself (reads only; reports/comps_vs_me.csv)
+	$(PY) -m titan.cli comps-vs-me
 
 comps-check:      ## measure comp accuracy only (no tuning, no Claude, nothing posted)
 	$(PY) -m titan.cli comps-loop --no-tune --no-claude --no-asana

@@ -32,7 +32,8 @@ from .util import iso, log, today_et
 COMP_LESSON_RE = re.compile(r"\b(comps?|comparables?|arv|resale|after[- ]repair|per (square|sq) ?f(oo|ee)?t|\$/s?f|town ?house|water ?front|"
                             r"wrong (product|comps|sales|houses)|(too|way) (high|low)|over ?priced|price per|duplex|new build|new construction|"
                             r"detached|split|unpermitted|permit)\b", re.I)
-GRID = {"radius_miles": [0.5, 0.75, 1.0], "sqft_tol_pct": [15, 20, 25, 30], "year_tol": [15, 30, 50], "beds_tol": [0, 1, 2]}
+GRID = {"radius_miles": [0.5, 0.75, 1.0], "sqft_tol_pct": [15, 20, 25, 30], "year_tol": [15, 30, 50], "beds_tol": [0, 1, 2],
+        "time_adjust": [True, False]}
 WORKING_STATUSES = ("NEEDS_REVIEW", "OFFER_DRAFTED", "NEEDS_CALL", "FLEXIBLE", "HOT_LEAD", "DISCUSSING", "RESPONDED", "CONTACTED", "QUEUED", "NONE")
 DEAD_STATUSES = ("EXCLUDED", "DO_NOT_CONTACT", "DEAD", "CLOSED", "LOST")
 
@@ -116,14 +117,38 @@ def test_cases(pools: dict[str, list[dict[str, Any]]], per_zip: int = 25, max_zi
     return out
 
 
-def predict(sale: dict[str, Any], pool: list[dict[str, Any]], prm: dict[str, Any]) -> int | None:
+def predict(sale: dict[str, Any], pool: list[dict[str, Any]], prm: dict[str, Any], mode: str = "median") -> int | None:
     key = ce.comp_key(sale)
     subject = {k: sale.get(k) for k in ("sqft", "beds", "baths", "year_built", "lot_sqft", "property_type", "lat", "lng", "zip", "remarks", "hoa", "units")}
     others = [c for c in pool if ce.comp_key(c) != key and ce.street_key(c.get("address")) != ce.street_key(sale.get("address"))]
     sel = ce.select(subject, others, prm, want=int(prm.get("want", 10)))
     if len(sel["comps"]) < int(prm.get("min_comps", 3)):
         return None
-    return ce.arv(subject, sel["comps"], prm, mode="median", apply_layout=False)["arv"]
+    return ce.arv(subject, sel["comps"], prm, mode=mode, apply_layout=False)["arv"]
+
+
+def arv_test(pools: dict[str, list[dict[str, Any]]], prm: dict[str, Any], cases: list[tuple[str, dict[str, Any]]]) -> dict[str, Any]:
+    """The number on the card, tested: every test sale whose remarks say it sold RENOVATED is valued with the card's own ARV
+    rule from the other sales. bias > 0 = the engine's ARV runs high."""
+    errs = []
+    for z, sale in cases:
+        if sale.get("condition") != "renovated":
+            continue
+        pred = predict(sale, pools[z], prm, mode="renovated")
+        if pred:
+            errs.append((pred - sale["sold_price"]) / sale["sold_price"])
+    if not errs:
+        return {"n": 0, "mdape": None, "bias": None}
+    return {"n": len(errs), "mdape": round(statistics.median(abs(e) for e in errs) * 100, 2), "bias": round(statistics.median(errs) * 100, 2)}
+
+
+def arv_test_words(t: dict[str, Any] | None) -> str:
+    if not t or not t.get("n"):
+        return ""
+    b = t["bias"]
+    lean = "no lean high or low" if abs(b) < 1.5 else f"runs about {abs(b):.0f}% {'HIGH' if b > 0 else 'low'}"
+    return (f"ARV check: on {t['n']} houses that really sold renovated, the card's resale number was off {t['mdape']:.1f}% on the typical "
+            f"one and {lean}.")
 
 
 def backtest(pools: dict[str, list[dict[str, Any]]], prm: dict[str, Any], cases: list[tuple[str, dict[str, Any]]] | None = None) -> dict[str, Any]:
@@ -388,10 +413,13 @@ def run(conn, cfg: Any, comps_fn: Callable | None = None, llm=None, asana=None, 
     baseline = backtest(pools, base, cases) if cases else {"n": 0}
     baseline["params"] = {k: base.get(k) for k in GRID}
     out["baseline"] = baseline
+    out["arv_test"] = arv_test(pools, base, cases) if cases else {"n": 0}
     if tune_params and cases and (baseline.get("n") or 0) >= 30:
         best, score, trials = tune(pools, base, cases, max_seconds=float(lp.get("tune_seconds", 240)))
         out["tuned"] = {"params": {k: best[k] for k in GRID}, **score, "trials": len(trials)}
         out["adopted"] = adopt(cfg, conn, best, score, baseline, run_date)
+        if out["adopted"]:
+            out["arv_test"] = arv_test(pools, best, cases)
     else:
         out["tuned"] = None
         out["adopted"] = False
@@ -488,6 +516,82 @@ def write_log(cfg: Any, out: dict[str, Any]) -> None:
         log.warning("comps loop: could not write log: %s", e)
 
 
+# ---------- the engine against Rodrigo's own prices ----------
+
+def versus(conn) -> dict[str, Any]:
+    """Every house he put a price on (an offer sent, or a price decision) next to what the engine said: its ARV, its MAO, the
+    bottom line's offer. diff_pct > 0 = the engine was ABOVE his number. Reads only."""
+    his: dict[int, dict[str, Any]] = {}
+    for r in conn.execute("SELECT property_id, price, decided_at AS at FROM price_decisions WHERE property_id IS NOT NULL AND price > 0 ORDER BY id"):
+        his[r["property_id"]] = {"price": r["price"], "at": r["at"], "source": "his price"}
+    for r in conn.execute("SELECT property_id, price, sent_at AS at, status FROM offers WHERE property_id IS NOT NULL AND price > 0 ORDER BY id"):
+        his[r["property_id"]] = {"price": r["price"], "at": r["at"], "source": f"offer sent ({r['status']})"}
+    rows = []
+    for pid, h in his.items():
+        p = conn.execute("SELECT p.street, p.city, p.zip, p.property_type, p.list_price, v.arv, v.arv_method, v.mao, v.comp_grade, v.comp_count "
+                         "FROM properties p LEFT JOIN valuations v ON v.property_id=p.id WHERE p.id=?", (pid,)).fetchone()
+        if not p:
+            continue
+        bl = conn.execute("SELECT offer, max_price, source FROM verdicts WHERE property_id=? ORDER BY id DESC LIMIT 1", (pid,)).fetchone()
+        row = {"property_id": pid, **db.row_to_dict(p), "his_price": h["price"], "his_source": h["source"], "at": (h["at"] or "")[:10],
+               "bottom_line_offer": bl["offer"] if bl else None, "bottom_line_ceiling": bl["max_price"] if bl else None,
+               "bottom_line_source": bl["source"] if bl else None}
+        row["mao_diff_pct"] = round((p["mao"] - h["price"]) / h["price"] * 100, 1) if p["mao"] else None
+        row["bottom_line_diff_pct"] = round((bl["offer"] - h["price"]) / h["price"] * 100, 1) if bl and bl["offer"] else None
+        rows.append(row)
+    rows.sort(key=lambda r: -abs(r["mao_diff_pct"] or 0))
+
+    def stats(key: str) -> dict[str, Any]:
+        d = [r[key] for r in rows if r[key] is not None]
+        if not d:
+            return {"n": 0}
+        return {"n": len(d), "median_diff_pct": round(statistics.median(d), 1), "typical_miss_pct": round(statistics.median(abs(x) for x in d), 1),
+                "engine_higher": sum(1 for x in d if x > 5), "engine_lower": sum(1 for x in d if x < -5), "within_5": sum(1 for x in d if abs(x) <= 5)}
+    by_grade: dict[str, list[float]] = {}
+    for r in rows:
+        if r["mao_diff_pct"] is not None:
+            by_grade.setdefault(r.get("comp_grade") or "?", []).append(abs(r["mao_diff_pct"]))
+    return {"rows": rows, "mao": stats("mao_diff_pct"), "bottom_line": stats("bottom_line_diff_pct"),
+            "by_grade": {g: {"n": len(v), "typical_miss_pct": round(statistics.median(v), 1)} for g, v in sorted(by_grade.items())}}
+
+
+def versus_lines(out: dict[str, Any], limit: int = 40) -> list[str]:
+    rows = out["rows"]
+    if not rows:
+        return ["No house with a price from you on file yet (offers sent / price decisions)."]
+    lines = [f"{len(rows)} houses where you set a price. + = the engine was ABOVE you, - = below.", ""]
+    for name, key in (("Engine's first number (MAO)", "mao"), ("Bottom line offer", "bottom_line")):
+        s = out[key]
+        if s.get("n"):
+            lines.append(f"{name}: {s['n']} houses · typical miss {s['typical_miss_pct']}% · leans {s['median_diff_pct']:+}% · "
+                         f"{s['engine_higher']} too high, {s['engine_lower']} too low, {s['within_5']} within 5%")
+    if out["by_grade"]:
+        lines.append("Miss by comps grade: " + ", ".join(f"{g}: {v['typical_miss_pct']}% ({v['n']})" for g, v in out["by_grade"].items()))
+    lines.append("")
+    for r in rows[:limit]:
+        def m(x):
+            return f"${int(x):,}" if x else "n/a"
+        lines.append(f"{r['street']}, {r['city']} · ask {m(r['list_price'])} · YOU {m(r['his_price'])} ({r['his_source']}, {r['at']}) · "
+                     f"engine MAO {m(r['mao'])} ({r['mao_diff_pct']:+}%)" .replace("(None%)", "") if r["mao_diff_pct"] is not None else
+                     f"{r['street']}, {r['city']} · ask {m(r['list_price'])} · YOU {m(r['his_price'])} ({r['his_source']}, {r['at']}) · engine MAO n/a")
+        lines[-1] += (f" · ARV {m(r['arv'])} grade {r.get('comp_grade') or '?'}"
+                      + (f" · bottom line {m(r['bottom_line_offer'])} ({r['bottom_line_diff_pct']:+}%)" if r["bottom_line_diff_pct"] is not None else ""))
+    return lines
+
+
+def versus_csv(cfg: Any, out: dict[str, Any]) -> str:
+    import csv
+    path = cfg.path("reports") / "comps_vs_me.csv"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    cols = ["street", "city", "zip", "property_type", "list_price", "his_price", "his_source", "at", "arv", "arv_method", "comp_grade", "comp_count",
+            "mao", "mao_diff_pct", "bottom_line_offer", "bottom_line_ceiling", "bottom_line_source", "bottom_line_diff_pct"]
+    with path.open("w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=cols, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(out["rows"])
+    return str(path)
+
+
 # ---------- for the morning report ----------
 
 def summary(conn, cfg: Any, run_date: str | None = None) -> dict[str, Any]:
@@ -525,6 +629,13 @@ def summary_lines(conn, cfg: Any, run_date: str | None = None) -> list[str]:
                 trend = f" ({'better' if d < -0.05 else 'worse' if d > 0.05 else 'same'} than last time: {s['previous_mdape']:.1f}%)"
             out.append(f"Accuracy on real sales ({cal['run_date']}): the engine's number was within {md:.1f}% of the real sold price on the "
                        f"typical house{trend}; {w10:.0f}% of {n} test sales landed within 10%.")
+            try:      # the card's own ARV rule, tested on houses that sold renovated (written by run() into the day's log)
+                logs = sorted((cfg.path("reports") / "comps").glob("loop_*.json"))
+                words = arv_test_words(json.loads(logs[-1].read_text()).get("arv_test")) if logs else ""
+            except Exception:  # noqa: BLE001
+                words = ""
+            if words:
+                out.append(words)
             out.append(("Settings kept from today's tuning: " if cal.get("adopted") else "Settings unchanged today: ")
                        + _params_words(json.loads(cal.get("params") or "{}")) + (f" · tuned {s['tuned_on']}" if s.get("tuned_on") else ""))
         else:

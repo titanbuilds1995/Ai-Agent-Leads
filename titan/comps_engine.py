@@ -31,7 +31,8 @@ DEFAULTS: dict[str, Any] = {
     "beds_tol": 1, "year_tol": 30, "lot_ratio": [0.4, 2.5],
     "ppsf_band": [0.5, 1.7], "min_price": 30000,
     "min_comps": 3, "want": 10,
-    "weights": {"distance": 1.0, "sqft": 1.0, "recency": 0.5, "year": 0.5, "beds": 0.3, "condition": 0.4},
+    "weights": {"distance": 1.0, "sqft": 1.0, "recency": 0.5, "year": 0.5, "beds": 0.3, "condition": 0.4, "baths": 0.2, "pool": 0.3},
+    "time_adjust": True, "max_trend_pct_month": 1.0,
     "layout_discount_pct": {"split": 8, "unpermitted": 7, "sqft_suspect": 5},
 }
 PRODUCTS = ("detached", "attached", "multi", "condo", "land", "mobile")
@@ -217,6 +218,24 @@ def dedupe(comps: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 # ---------- selection ----------
 
+def market_trend(sales: Iterable[dict[str, Any]], today: datetime | None = None, cap_pct_month: float = 1.0) -> float:
+    """How fast prices moved here, % per month (negative = falling): the median $/sf of the last 6 months of sales against the
+    6 months before. 0.0 unless both halves have 6+ sales; capped, so one odd half-year cannot swing a valuation."""
+    recent, older = [], []
+    for c in sales:
+        a, v = age_days(c, today), ppsf(c)
+        if a is None or not v:
+            continue
+        if a <= 182:
+            recent.append(v)
+        elif a <= 365:
+            older.append(v)
+    if len(recent) < 6 or len(older) < 6:
+        return 0.0
+    monthly = (statistics.median(recent) / statistics.median(older) - 1) / 6 * 100
+    return round(max(-cap_pct_month, min(cap_pct_month, monthly)), 2)
+
+
 def _distance(s: dict[str, Any], c: dict[str, Any]) -> float | None:
     if s.get("lat") and s.get("lng") and c.get("lat") and c.get("lng"):
         return round(haversine_miles(s["lat"], s["lng"], c["lat"], c["lng"]), 2)
@@ -236,6 +255,7 @@ def select(subject: dict[str, Any], candidates: Iterable[dict[str, Any]], prm: d
     s_prod, s_flags = product(subject), flags(subject, today.year)
     s_sqft, s_beds, s_year, s_lot = subject.get("sqft") or 0, subject.get("beds") or 0, subject.get("year_built") or 0, subject.get("lot_sqft") or 0
     excl = set(exclude)
+    own = street_key(subject.get("street") or subject.get("address"))
     notes: list[str] = []
     dropped: list[tuple[dict[str, Any], str]] = []
     pool: list[dict[str, Any]] = []
@@ -250,6 +270,9 @@ def select(subject: dict[str, Any], candidates: Iterable[dict[str, Any]], prm: d
         if price < prm.get("min_price", 30000):
             if price:
                 dropped.append((c, "not an arm's-length price"))
+            continue
+        if own and street_key(c.get("address")) == own:
+            dropped.append((c, "this house's own earlier sale"))
             continue
         if comp_key(c) in excl:
             dropped.append((c, "ruled out on review"))
@@ -303,9 +326,17 @@ def select(subject: dict[str, Any], candidates: Iterable[dict[str, Any]], prm: d
 
     radii = [prm.get("radius_miles", 0.5), prm.get("fallback_radius_miles", 1.0), prm.get("max_radius_miles", 2.0)]
     chosen, radius_used, tier = [], radii[-1], "relaxed"
+    located = bool(subject.get("lat") and subject.get("lng"))
+
+    def within(c: dict[str, Any], r: float) -> bool:
+        """A sale with no coordinates cannot prove it is close: when we know where the house is, it only counts at the widest radius."""
+        if c["distance_mi"] is None:
+            return not located or r >= radii[-1]
+        return c["distance_mi"] <= r
+
     for t_name, keep in (("strict", strict_ok), ("relaxed", lambda c: True)):
         for r in radii:
-            inr = [c for c in pool if keep(c) and (c["distance_mi"] is None or c["distance_mi"] <= r)]
+            inr = [c for c in pool if keep(c) and within(c, r)]
             if s_flags["waterfront"]:
                 wet = [c for c in inr if c["flags"]["waterfront"]]
                 if len(wet) >= need:
@@ -316,7 +347,7 @@ def select(subject: dict[str, Any], candidates: Iterable[dict[str, Any]], prm: d
         if chosen:
             break
     if not chosen:
-        chosen, radius_used, tier = [c for c in pool if c["distance_mi"] is None or c["distance_mi"] <= radii[-1]], radii[-1], "relaxed"
+        chosen, radius_used, tier = [c for c in pool if within(c, radii[-1])], radii[-1], "relaxed"
     if tier == "relaxed" and chosen:
         notes.append("too few close matches: size, bed count or year built were relaxed")
     if s_flags["waterfront"] and chosen and not all(c["flags"]["waterfront"] for c in chosen):
@@ -333,20 +364,32 @@ def select(subject: dict[str, Any], candidates: Iterable[dict[str, Any]], prm: d
             else:
                 keep.append(c)
         chosen = keep
+    trend = market_trend(pool, today, float(prm.get("max_trend_pct_month", 1.0))) if prm.get("time_adjust", True) else 0.0
+    for c in chosen:
+        a = age_days(c, today)
+        if trend and c.get("ppsf") and a:
+            c["ppsf_adj"] = c["ppsf"] * (1 + trend / 100 * min(a, 365) / 30.4)
+    if abs(trend) >= 0.25:
+        notes.append(f"prices here {'fell' if trend < 0 else 'rose'} about {abs(trend) * 12:.0f}% over the last year; older sales were adjusted to today")
+    if chosen and s_prod == "detached":
+        with_pool = sum(1 for c in chosen if c["flags"].get("pool"))
+        if not s_flags["pool"] and with_pool * 2 > len(chosen):
+            notes.append("most of the sales have a pool and this house does not")
     w = prm.get("weights", DEFAULTS["weights"])
     for c in chosen:
-        c["similarity"] = round(_similarity(subject, c, w, s_sqft, s_beds, s_year, today), 3)
+        c["similarity"] = round(_similarity(subject, c, w, s_sqft, s_beds, s_year, today, s_flags), 3)
     chosen.sort(key=lambda c: (-c["similarity"], -date_key(c)))
     used = chosen[:want]
     for c in chosen[want:]:
         dropped.append((c, "further down the ranking"))
     used.sort(key=lambda c: -date_key(c))
     return {"comps": used, "dropped": dropped, "radius": radius_used, "tier": tier, "notes": notes, "product": s_prod, "flags": s_flags,
+            "trend_pct_month": trend,
             "area": f"within {radius_used:g} mi" if subject.get("lat") else f"ZIP {subject.get('zip')}"}
 
 
 def _similarity(s: dict[str, Any], c: dict[str, Any], w: dict[str, float], s_sqft: float, s_beds: float, s_year: float,
-                today: datetime) -> float:
+                today: datetime, s_flags: dict[str, bool] | None = None) -> float:
     """1.0 = a twin next door sold last week; each mismatch costs its weight × how far off it is (0..1)."""
     cost = 0.0
     d = c.get("distance_mi")
@@ -359,6 +402,10 @@ def _similarity(s: dict[str, Any], c: dict[str, Any], w: dict[str, float], s_sqf
         cost += w.get("year", 0.5) * min(abs(c["year_built"] - s_year) / 50, 1.0)
     if s_beds and c.get("beds"):
         cost += w.get("beds", 0.3) * min(abs(c["beds"] - s_beds) / 2, 1.0)
+    if s.get("baths") and c.get("baths"):
+        cost += w.get("baths", 0.2) * min(abs(float(c["baths"]) - float(s["baths"])) / 2, 1.0)
+    if s_flags is not None and isinstance(c.get("flags"), dict) and c["flags"].get("pool") != s_flags.get("pool"):
+        cost += w.get("pool", 0.3)
     total = sum(w.values()) or 1.0
     return max(0.0, 1.0 - cost / total)
 
@@ -367,15 +414,20 @@ def _similarity(s: dict[str, Any], c: dict[str, Any], w: dict[str, float], s_sqf
 
 def arv(subject: dict[str, Any], comps: list[dict[str, Any]], prm: dict[str, Any] | None = None,
         mode: str = "renovated", apply_layout: bool = True) -> dict[str, Any]:
-    """→ {arv, ppsf, basis, discount_pct, reasons}. mode renovated (ARV = what it sells for fixed up: the renovated sales'
+    """→ {arv, arv_low, arv_high, ppsf, basis, discount_pct, reasons, drivers}. ONE rule for the engine, the snapshot, the
+    rules-only bottom line and the back-test: `arv` = what it sells for fixed up, `arv_low` = the plain median of the same sales
+    (what a house like this sells for as the typical one), `arv_high` = arv. `drivers` = the sales behind `arv`, most similar
+    first. Older sales count at today's prices when select() measured a trend (ppsf_adj). mode renovated (ARV = what it sells for fixed up: the renovated sales'
     median $/sf when 3+ say so, else the upper half) or median (plain, used by the back-test)."""
     prm = prm or DEFAULTS
-    out: dict[str, Any] = {"arv": None, "ppsf": None, "basis": "", "discount_pct": 0, "reasons": []}
+    out: dict[str, Any] = {"arv": None, "arv_low": None, "arv_high": None, "ppsf": None, "basis": "", "discount_pct": 0, "reasons": [],
+                           "drivers": []}
     if product(subject) == "land":
         lots = [c for c in comps if c.get("lot_sqft") and c.get("sold_price")]
         if lots and subject.get("lot_sqft"):
             per = statistics.median(c["sold_price"] / c["lot_sqft"] for c in lots)
-            out.update(arv=int(round(per * subject["lot_sqft"], -3)), ppsf=round(per, 2),
+            land_v = int(round(per * subject["lot_sqft"], -3))
+            out.update(arv=land_v, arv_low=land_v, arv_high=land_v, ppsf=round(per, 2), drivers=lots[:3],
                        basis=f"median ${per:,.0f} per lot sf of {len(lots)} lot sales")
         return out
     sqft = subject.get("sqft") or 0
@@ -385,17 +437,22 @@ def arv(subject: dict[str, Any], comps: list[dict[str, Any]], prm: dict[str, Any
         c.setdefault("condition", condition_of(c.get("remarks")))
     if not priced or not sqft:
         return out
+    def now(c: dict[str, Any]) -> float:
+        return c.get("ppsf_adj") or c["ppsf"]
+
     reno = [c for c in priced if c["condition"] == "renovated"]
-    vals = sorted(c["ppsf"] for c in priced)
+    ranked = sorted(priced, key=now)
+    mid = statistics.median(now(c) for c in priced)
     if mode == "median":
-        psf, basis = statistics.median(vals), f"median $/sf of {len(priced)} sales"
+        psf, basis, group = mid, f"median $/sf of {len(priced)} sales", priced
     elif len(reno) >= 3:
-        psf, basis = statistics.median(c["ppsf"] for c in reno), f"median $/sf of the {len(reno)} renovated sales"
+        psf, basis, group = statistics.median(now(c) for c in reno), f"median $/sf of the {len(reno)} renovated sales", reno
     elif len(priced) >= 4:
-        psf, basis = statistics.median(vals[len(vals) // 2:]), f"median $/sf of the top half of {len(priced)} sales (few say renovated)"
+        group = ranked[len(ranked) // 2:]
+        psf, basis = statistics.median(now(c) for c in group), f"median $/sf of the top half of {len(priced)} sales (few say renovated)"
     else:
-        psf, basis = statistics.median(vals), f"median $/sf of only {len(priced)} sales (thin)"
-    value = psf * sqft
+        psf, basis, group = mid, f"median $/sf of only {len(priced)} sales (thin)", priced
+    value, low = psf * sqft, min(mid, psf) * sqft
     disc = 0
     if apply_layout:
         f = flags(subject)
@@ -411,8 +468,10 @@ def arv(subject: dict[str, Any], comps: list[dict[str, Any]], prm: dict[str, Any
             out["reasons"].append("bed count is high for the size: likely a conversion or addition; the sf may not all be legal")
         if disc:
             value *= 1 - min(disc, 25) / 100
+            low *= 1 - min(disc, 25) / 100
             basis += f", minus {min(disc, 25)}% for the layout"
-    out.update(arv=int(round(value, -3)), ppsf=round(psf, 2), basis=basis, discount_pct=min(disc, 25))
+    out.update(arv=int(round(value, -3)), arv_low=int(round(low, -3)), arv_high=int(round(value, -3)), ppsf=round(psf, 2), basis=basis,
+               discount_pct=min(disc, 25), drivers=sorted(group, key=lambda c: -(c.get("similarity") or 0))[:3])
     return out
 
 
@@ -489,3 +548,25 @@ def drop_summary(dropped: list[tuple[dict[str, Any], str]], limit: int = 5) -> l
         counts[key] = counts.get(key, 0) + 1
     out = [f"{n} × {k}" for k, n in sorted(counts.items(), key=lambda kv: -kv[1])]
     return out[:limit]
+
+
+def driver_line(c: dict[str, Any]) -> str:
+    """'123 Main St · $410,000 · 1,480 sf · $277/sf · Mar 2026 · 0.3 mi · renovated': one sale behind the number, to check at a glance."""
+    bits = [str(c.get("address") or "").split(",")[0] or "(no address)"]
+    if c.get("sold_price"):
+        bits.append(f"${int(c['sold_price']):,}")
+    if c.get("sqft"):
+        bits.append(f"{int(c['sqft']):,} sf")
+    v = c.get("ppsf") or ppsf(c)
+    if v:
+        bits.append(f"${v:,.0f}/sf")
+    k = date_key(c)
+    try:
+        bits.append(datetime.strptime(str(k), "%Y%m%d").strftime("%b %Y")) if k else None
+    except ValueError:
+        pass
+    if c.get("distance_mi") is not None:
+        bits.append(f"{c['distance_mi']:g} mi")
+    if c.get("condition") == "renovated":
+        bits.append("renovated")
+    return " · ".join(bits)

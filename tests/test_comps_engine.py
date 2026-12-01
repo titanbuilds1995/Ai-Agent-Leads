@@ -257,3 +257,48 @@ def test_comp_lessons_pick_rodrigos_comp_comments_only(conn):
         conn.execute("INSERT INTO lessons(kind,outreach_id,card_gid,text,created_at) VALUES('first_touch',NULL,?,?,'2026-10-27T00:00:00Z')", (t[:5], t))
     got = cl.comp_lessons(conn)
     assert len(got) == 2 and all("30 days" not in g for g in got)
+
+
+def test_comps_fixes_2026_12_01():
+    """Own earlier sale out, no-coordinate sales only at the widest radius, older sales adjusted for a falling market, one ARV
+    rule with a range and the sales behind it, engine-vs-Rodrigo report."""
+    from datetime import datetime
+    from titan import comps_engine as ce, comps_loop, db
+    today = datetime(2026, 12, 1)
+    subj = {"street": "10 Oak St", "property_type": "single_family", "sqft": 1500, "beds": 3, "baths": 2, "year_built": 1970,
+            "lat": 26.0, "lng": -80.2, "zip": "33000"}
+
+    def sale(i, price, date, lat=26.001, **kw):
+        return {"address": f"{i} Pine St, X", "sold_price": price, "sqft": 1500, "beds": 3, "baths": 2, "year_built": 1972,
+                "property_type": "single_family", "sold_date": date, "lat": lat, "lng": -80.2, "zip": "33000", **kw}
+    near = [sale(i, 300000 + i * 1000, "2026-10-15") for i in range(1, 5)]
+    own = sale(99, 150000, "2026-09-01", address="10 Oak St, X")
+    nowhere = sale(50, 600000, "2026-10-01", lat=None)
+    sel = ce.select(subj, near + [own, nowhere], today=today)
+    used = {c["address"] for c in sel["comps"]}
+    assert "10 Oak St, X" not in used and any("own earlier sale" in why for _, why in sel["dropped"])
+    assert "50 Pine St, X" not in used and sel["radius"] == 0.5          # enough close sales: the one with no coordinates stays out
+    est = ce.arv(subj, sel["comps"])
+    assert est["arv_low"] <= est["arv"] == est["arv_high"] and est["arv_low"] < est["arv"] and len(est["drivers"]) == 2 and "Pine St" in ce.driver_line(est["drivers"][0])
+    # a market that fell: 8 older sales at $300/sf, 8 recent at $270/sf → older ones count for less than they sold for
+    falling = [sale(100 + i, 450000, "2026-02-10") for i in range(8)] + [sale(200 + i, 405000, "2026-10-10") for i in range(8)]
+    sel2 = ce.select(subj, falling, today=today, want=16)
+    assert sel2["trend_pct_month"] < 0 and any("fell" in n for n in sel2["notes"])
+    old = next(c for c in sel2["comps"] if c["sold_date"] == "2026-02-10")
+    assert old["ppsf_adj"] < old["ppsf"]
+    assert ce.arv(subj, sel2["comps"], mode="median")["arv"] < 428000     # plain median of the raw prices would be $427,500
+    assert ce.select(subj, falling, {**ce.DEFAULTS, "time_adjust": False}, today=today)["trend_pct_month"] == 0
+    # the engine against his own prices
+    conn = db.connect(":memory:")
+    db.init_db(conn)
+    cols = {r[1]: r for r in conn.execute("PRAGMA table_info(properties)")}
+    need = {c: "x" for c, r in cols.items() if r[3] and r[4] is None and c != "id"}      # NOT NULL columns without a default
+    row = {**need, "id": 1, "street": "10 Oak St", "city": "X", "list_price": 400000}
+    conn.execute(f"INSERT INTO properties({','.join(row)}) VALUES({','.join('?' * len(row))})", list(row.values()))
+    conn.execute("INSERT INTO valuations(property_id, arv, mao, comp_grade, valued_at) VALUES(1, 500000, 330000, 'B', 'now')")
+    conn.execute("INSERT INTO price_decisions(property_id, price, decided_at) VALUES(1, 300000, '2026-11-20')")
+    out = comps_loop.versus(conn)
+    assert out["rows"][0]["mao_diff_pct"] == 10.0 and out["mao"]["engine_higher"] == 1
+    assert "YOU $300,000" in "\n".join(comps_loop.versus_lines(out))
+    assert comps_loop.arv_test_words({"n": 12, "mdape": 9.0, "bias": 6.0}).count("HIGH") == 1
+    assert comps_loop.arv_test_words({"n": 0}) == ""

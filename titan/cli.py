@@ -612,6 +612,9 @@ def cmd_comps_loop(cfg, args):
     b, t = out.get("baseline") or {}, out.get("tuned") or {}
     print(f"sold pools: {out.get('pools', 0)} ZIPs · test sales: {b.get('n', 0)} · error now {b.get('mdape')}% "
           f"(within 10%: {b.get('within_10_pct')}%)" + (f" · tuned to {t.get('mdape')}% ({'kept' if out.get('adopted') else 'not kept'})" if t else ""))
+    from .comps_loop import arv_test_words
+    if arv_test_words(out.get("arv_test")):
+        print(arv_test_words(out["arv_test"]))
     print(f"houses re-valued: {out.get('working_set', 0)} · ARV changes: {len(out.get('changes') or [])} · Claude reviews: {out.get('claude_reviews', 0)} "
           f"· card comments: {out.get('posted', 0)} · grades on HOT/WARM: {out.get('grades')}")
     for ch in (out.get("changes") or [])[:10]:
@@ -620,6 +623,16 @@ def cmd_comps_loop(cfg, args):
         print(f"  Claude · {r['street']}: {r['note'][:200]}")
     print()
     print("\n".join(summary_lines(conn, cfg)))
+
+
+def cmd_comps_vs_me(cfg, args):
+    """The engine's numbers next to the prices Rodrigo set himself. Reads only; writes reports/comps_vs_me.csv."""
+    from .comps_loop import versus, versus_csv, versus_lines
+    conn = _open(cfg)
+    out = versus(conn)
+    print("\n".join(versus_lines(out)))
+    if out["rows"]:
+        print("\nSaved: " + versus_csv(cfg, out))
 
 
 def cmd_backup_lane(cfg, args):
@@ -1385,6 +1398,7 @@ def main(argv: list[str] | None = None) -> int:
     ll_.add_argument("--no-claude", action="store_true", help="measure and re-weight only; no written review")
     ll_.add_argument("--no-asana", action="store_true", help="post no proposal cards, read no approvals")
     ll_.add_argument("--list", action="store_true", help="print the last result, the playbook and the weights; run nothing")
+    sub.add_parser("comps-vs-me", help="the engine's numbers next to the prices Rodrigo set (reads only)")
     cl_ = sub.add_parser("comps-loop", help="daily comp-quality loop by hand: back-test on real sales, tune, re-value the board, Claude review")
     cl_.add_argument("--no-tune", action="store_true", help="measure only; keep today's settings")
     cl_.add_argument("--no-claude", action="store_true", help="skip Claude's review of the comp sets (no API spend)")
@@ -1458,7 +1472,7 @@ def main(argv: list[str] | None = None) -> int:
     from . import asana as asana_mod
     asana_mod.MOVE_LOG = cfg.root / "data" / "engine_moves.jsonl"   # the engine's own card moves, so the live board can tell his drags from ours
     {"init-db": cmd_init_db, "run-daily": cmd_run_daily, "check-replies": cmd_check_replies, "report": cmd_report, "status": cmd_status,
-     "install-cron": cmd_install_cron, "webhook": cmd_webhook, "gmail-auth": cmd_gmail_auth, "gmail-test": cmd_gmail_test, "doctor": cmd_doctor, "sync-dashboard": cmd_sync_dashboard, "live-board": cmd_live_board, "dashboard": cmd_dashboard, "mls-shortlist": cmd_mls_shortlist, "scrape-test": cmd_scrape_test, "approve-offer": cmd_approve_offer, "review-queue": cmd_review_queue, "offers": cmd_offers, "score-test": cmd_score_test, "approvals": cmd_approvals, "comments": cmd_comments, "ladder": cmd_ladder, "rewrite-pending": cmd_rewrite_pending, "test-email": cmd_test_email, "claude-login": cmd_claude_login, "comps-loop": cmd_comps_loop, "learn-loop": cmd_learn_loop, "backup-lane": cmd_backup_lane, "clean-board": cmd_clean_board, "product-clean": cmd_product_clean, "condition-check": cmd_condition_check, "end-of-day": cmd_end_of_day, "catch-up": cmd_catch_up, "follow-ups": cmd_follow_ups, "commercial": cmd_commercial, "commercial-sheets": cmd_commercial_sheets, "buyer-brief": cmd_buyer_brief, "commercial-site": cmd_commercial_site, "commercial-blast": cmd_commercial_blast, "commercial-medical": cmd_commercial_medical, "commercial-deck": cmd_commercial_deck, "books-review": cmd_books_review, "om-strays": cmd_om_strays, "om-links": cmd_om_links, "deliverability": cmd_deliverability}[args.cmd](cfg, args)
+     "install-cron": cmd_install_cron, "webhook": cmd_webhook, "gmail-auth": cmd_gmail_auth, "gmail-test": cmd_gmail_test, "doctor": cmd_doctor, "sync-dashboard": cmd_sync_dashboard, "live-board": cmd_live_board, "dashboard": cmd_dashboard, "mls-shortlist": cmd_mls_shortlist, "scrape-test": cmd_scrape_test, "approve-offer": cmd_approve_offer, "review-queue": cmd_review_queue, "offers": cmd_offers, "score-test": cmd_score_test, "approvals": cmd_approvals, "comments": cmd_comments, "ladder": cmd_ladder, "rewrite-pending": cmd_rewrite_pending, "test-email": cmd_test_email, "claude-login": cmd_claude_login, "comps-loop": cmd_comps_loop, "comps-vs-me": cmd_comps_vs_me, "learn-loop": cmd_learn_loop, "backup-lane": cmd_backup_lane, "clean-board": cmd_clean_board, "product-clean": cmd_product_clean, "condition-check": cmd_condition_check, "end-of-day": cmd_end_of_day, "catch-up": cmd_catch_up, "follow-ups": cmd_follow_ups, "commercial": cmd_commercial, "commercial-sheets": cmd_commercial_sheets, "buyer-brief": cmd_buyer_brief, "commercial-site": cmd_commercial_site, "commercial-blast": cmd_commercial_blast, "commercial-medical": cmd_commercial_medical, "commercial-deck": cmd_commercial_deck, "books-review": cmd_books_review, "om-strays": cmd_om_strays, "om-links": cmd_om_links, "deliverability": cmd_deliverability}[args.cmd](cfg, args)
     return 0
 
 

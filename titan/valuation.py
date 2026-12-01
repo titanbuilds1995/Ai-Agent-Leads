@@ -177,7 +177,9 @@ def value_property(p: dict[str, Any], cfg: Any, comps_fn: Callable[[dict[str, An
     g = ce.grade(p, sel)
     if method in ("estimate", "zip_resale_psf", "land_default", "list_price") or method.endswith("_suspect"):
         g = {"grade": "D", "points": g["points"], "why": [f"no usable comps: value is {method}"] + g["why"]}
-    notes = {"grade": g, "basis": est["basis"], "reasons": est["reasons"], "discount_pct": est["discount_pct"],
+    rng = [est["arv_low"], est["arv_high"]] if method in ("comps", "comps_wide") and est.get("arv_low") and est["arv"] == arv else None
+    notes = {"grade": g, "basis": est["basis"], "range": rng, "drivers": [ce.driver_line(c) for c in est["drivers"]] if rng else [],
+             "trend_pct_month": sel.get("trend_pct_month") or 0, "reasons": est["reasons"], "discount_pct": est["discount_pct"],
              "dropped": ce.drop_summary(sel["dropped"]), "notes": sel["notes"], "product": sel["product"],
              "flags": sorted(k for k, on in sel["flags"].items() if on), "tier": sel["tier"], "radius": sel["radius"],
              "excluded": len(list(exclude))}

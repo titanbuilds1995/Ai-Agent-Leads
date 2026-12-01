@@ -630,7 +630,14 @@ def draft_offer(conn, cfg: Any, asana, llm, gid: str, card: dict[str, Any], s: d
     case = {"who": f"listing agent {agent.get('name') or ''}, residential listing",
             "house_rules": "This IS a written offer and the price in it is intended: Rodrigo asked for the number on the card and the "
                            "draft waits for his approval. Judge the logic only: does it fit what the agent told us, does it state a fact "
-                           "about the house or the sales that is not in the facts, does it repeat or contradict the thread.",
+                           "about the house or the sales that is not in the facts, does it repeat or contradict the thread. "
+                           # Rodrigo's standing rules (CLAUDE.md, Lise model + his 2026-11-19 terms): the reader objected to
+                           # them on every offer of 11-30 (Belinda Murphy, Krisztina Kupfer), so they are stated, not judged.
+                           "SETTLED, never object to these: the terms bullets (cash, as is, the inspection period, the escrow "
+                           "deposit, the closing) are Rodrigo's standing offer terms, listed in standing_terms; and Charles "
+                           "copying Rodrigo as 'our acquisitions manager' who approved the numbers is his standing wording "
+                           "(the draft only goes when he drags it, which is that approval).",
+            "standing_terms": [t.lstrip("• ") for t in offer_terms(cfg, price, p, over)],
             "thread": thread, "facts": {"street": p.get("street"), "asking_price": p.get("list_price"), "offer_price": price,
                                         "offer_reason": clean_reason(v.get("offer_reason") or "", price), "rodrigo_says": s.get("asked"),
                                         "comps": [{"address": c.get("address"), "price": c.get("sold_price"), "sqft": c.get("sqft")}

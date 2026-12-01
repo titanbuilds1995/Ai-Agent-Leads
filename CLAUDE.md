@@ -864,6 +864,10 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-01 ~7:25am ET: **Mac back since Mon Nov 30 ~8am ET** (report 8:18am, board worked all day; today's report not in yet at
+  7:25am). Rodrigo ran "numbers" on Eddy Gervais, Krisztina Kupfer, Belinda Murphy: bottom lines + offer drafts posted, all handled.
+  Fixed: the second reader objected on EVERY offer to his standing terms and the "acquisitions manager … approved the numbers" Cc line
+  (Belinda, Krisztina); it is now told both are settled (`verdict.draft_offer` case `standing_terms`). Tests pass.
 - 2026-11-30 ~4:45pm ET (Mac), RESUME HERE: two pulls (live board c0b1206, follow-up audit ee316f7; CLAUDE.md + Makefile conflicts,
   both sides kept). Tests pass, doctor 9 ok / 0 fail. **Follow-up audit ran (read-only), cause CONFIRMED for the 9 Nov-2 agents**
   (Seer, Tammaro, Sanders, Montoya, Dominguez, Balthazar, Penn, McGee, Elbaz): their Nov 2 "Good morning … I emailed you last week"

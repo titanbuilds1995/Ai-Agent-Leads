@@ -896,6 +896,14 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-01 ~4:45pm ET (Mac): **"Offer sent?" fields are live** (6675447 pulled, fast-forward; tests pass, doctor 9 ok / 0 fail).
+  One `make approvals-now` round: `card_fields` written 0 / unchanged 1554 / failed 0 / **offers_marked 14**; no "offer fields" error
+  in logs/cron.log; the round sent 0 emails (1 approved card waiting, 1 held for feedback; 16 drafted 1031 replies waiting).
+  Checked on Asana: both fields are on MLS DEALS and Warm Leads, and all 14 cards of the offer log show "Offer sent?" = Yes (3 of
+  them sit in Skip: Denise Gilbert-Hanna, Joel McClintock, Krisztina Kupfer). `end-of-day --print` (nothing sent): goal 16 of 25,
+  offers sent 3 (1105 W 34th St $205k, 1532 NE 27th Dr $530k, 1316 NW 8th Ave $419k): the 14 engine marks did NOT inflate today's
+  count. Not seen live yet: a Yes he sets by hand for an offer from his own email. Still failing every round: Medical board
+  1220751802973172 and New Deck board 1220763032771742 answer 404 (stage `card_files` stops on it), one house card answers 403.
 - 2026-12-01 ~4pm ET, RESUME HERE: **"Offer sent?" fields built** (Decisions → "Offer sent?" fields). Tested on fixtures only (2 tests;
   suite passes except the same 3 + test_webhook). NOT live: the fields appear on the boards at the Mac's first approvals round after
   it pulls `claude/gracious-pasteur-xszqis` (the cloud has no ASANA_TOKEN and the connector cannot create fields). Watch on that

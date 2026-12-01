@@ -218,6 +218,18 @@ class Asana:
                 return f["gid"]
         return self._req("POST", "/custom_fields", json={"data": {"workspace": ws, "name": name, "resource_subtype": "text"}})["gid"]
 
+    def ensure_enum_field(self, name: str, options: tuple[str, ...] = ("Yes", "No")) -> tuple[str, dict[str, str]]:
+        """(field gid, {option name: option gid}) of the workspace's dropdown field called `name`, created when missing."""
+        ws = self.workspace()
+        for f in self._req("GET", f"/workspaces/{ws}/custom_fields", params={"opt_fields": "name,enum_options.name", "limit": 100}) or []:
+            if (f.get("name") or "").strip().lower() == name.strip().lower():
+                return f["gid"], {o.get("name"): o["gid"] for o in f.get("enum_options") or []}
+        colors = {"yes": "green", "no": "red"}
+        f = self._req("POST", "/custom_fields", params={"opt_fields": "enum_options.name"}, json={"data": {
+            "workspace": ws, "name": name, "resource_subtype": "enum",
+            "enum_options": [{"name": o, "color": colors.get(o.lower(), "none")} for o in options]}})
+        return f["gid"], {o.get("name"): o["gid"] for o in f.get("enum_options") or []}
+
     def ensure_project_field(self, project: str, field: str) -> None:
         """Put the custom field on the board (shown on the card front), once."""
         for s in self._req("GET", f"/projects/{project}/custom_field_settings", params={"opt_fields": "custom_field.gid", "limit": 100}) or []:

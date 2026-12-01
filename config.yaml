@@ -351,6 +351,7 @@ report:
     hour_et: 19                    # sent by the first check-replies run after 7pm ET (no cron change needed)
     daily_goal: 25                 # leads emailed or talked to per day
     called_field: "Called?"        # Rodrigo, 2026-12-01: the Yes / No field on the MLS board; Yes set that day = a call
+    offer_fields: ["Offer sent?", "Offer sent · 2nd house?"]   # Rodrigo, 2026-12-01: Yes / No per house on the card; Yes set that day = an offer sent (his own email too)
     called_field_since: "2026-12-01"   # before this day a card moved off Fresh Leads with no comment still counts as "probably called"
   live_board:                      # Rodrigo, 2026-11-30: the website's hourly board (titan/activity.py, dashboard/public/live.html)
     enabled: true

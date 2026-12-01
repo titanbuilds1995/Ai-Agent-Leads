@@ -59,6 +59,11 @@ def called_field(cfg: Any) -> str:
     return str(_cfg(cfg).get("called_field") or "Called?")
 
 
+def offer_fields(cfg: Any) -> list[str]:
+    from .card_fields import offer_field_names
+    return offer_field_names(cfg)
+
+
 def _field_live(cfg: Any, start: datetime) -> bool:
     """True from the day the Called? field exists: the no-comment guess stops counting as a call."""
     since = str(_cfg(cfg).get("called_field_since") or "2026-12-01")
@@ -215,11 +220,44 @@ def offers_sent(conn, start_s: str, end_s: str) -> list[dict[str, Any]]:
     return [dict(r) for r in rows]
 
 
+def field_offers(conn, marked: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Offers he marked on the card ("Offer sent?" = Yes today) that the offer log does not have: the ones he sent from his
+    own email. A house already in the log is the engine's own offer (it marks the field itself) and is counted there."""
+    try:
+        logged = {r[0] for r in conn.execute("SELECT property_id FROM offers")}
+    except Exception:  # noqa: BLE001
+        logged = set()
+    out = []
+    for x in marked:
+        r = conn.execute("SELECT property_ids FROM outreach WHERE asana_task_id=? ORDER BY id LIMIT 1", (x["gid"],)).fetchone()
+        try:
+            ids = json.loads((r[0] if r else None) or "[]")
+        except ValueError:
+            ids = []
+        pid = ids[x["slot"]] if x["slot"] < len(ids) else None
+        if pid in logged:
+            continue
+        p = conn.execute("SELECT street, city, list_price FROM properties WHERE id=?", (pid,)).fetchone() if pid else None
+        out.append({"street": p["street"] if p else (x["name"] or "?"), "city": (p["city"] if p else "") or "", "price": None,
+                    "list_price": p["list_price"] if p else None, "sent_at": x["at"], "marked": True, "gid": x["gid"],
+                    "agent_id": _agent_for_card(conn, x["gid"])})
+    return out
+
+
 def board_activity(conn, cfg: Any, asana, start: datetime, end: datetime, max_cards: int = 300) -> dict[str, Any]:
     """Moves, comments, numbers and call cards from today's Asana history."""
     a = _a(cfg)
-    out: dict[str, Any] = {"moves": [], "comments": [], "numbers": [], "call_cards": [], "calls": [], "board": {}, "ok": False}
+    out: dict[str, Any] = {"moves": [], "comments": [], "numbers": [], "call_cards": [], "calls": [], "marked_offers": [],
+                           "board": {}, "ok": False}
     field, live = called_field(cfg), _field_live(cfg, start)
+    offer_names = offer_fields(cfg)
+
+    def offers_marked(t: dict[str, Any], today: list[dict[str, Any]]) -> None:
+        for slot, name in enumerate(offer_names):
+            s = marked_called(today, name)
+            if s:
+                out["marked_offers"].append({"gid": t["gid"], "name": t.get("name"), "slot": slot, "at": s.get("created_at")})
+
     tasks = asana.project_tasks(a["project"], completed_since=iso(start))
     for t in tasks:
         if not t.get("completed"):
@@ -239,6 +277,7 @@ def board_activity(conn, cfg: Any, asana, start: datetime, end: datetime, max_ca
             out["comments"].append({"gid": t["gid"], "name": t.get("name"), "text": " ".join(s["text"].split())[:220], "at": s["created_at"]})
         if any((s.get("text") or "").startswith(NUMBERS_PREFIX) for s in today):
             out["numbers"].append({"gid": t["gid"], "name": t.get("name")})
+        offers_marked(t, today)
         call = marked_called(today, field)
         if call:
             out["calls"].append({"gid": t["gid"], "name": t.get("name"), "at": call.get("created_at"),
@@ -271,6 +310,16 @@ def board_activity(conn, cfg: Any, asana, start: datetime, end: datetime, max_ca
             verdict = NOT_MARKED if live else PROBABLY_CALLED
         out["moves"].append({"gid": t["gid"], "name": t.get("name"), "from": (first.get("old_section") or {}).get("name") or "?",
                              "to": now_in, "at": first.get("created_at"), "verdict": verdict, "agent_id": _agent_for_card(conn, t["gid"])})
+    # "Offer sent?" marked on a card that sits on the Warm Leads board
+    warm = (a.get("warm_leads") or {}).get("project")
+    if warm:
+        try:
+            done = {t["gid"] for t in touched}
+            for t in asana.project_tasks(warm, completed_since=iso(start)):
+                if t["gid"] not in done and _between(t.get("modified_at"), start, end + timedelta(hours=12)):
+                    offers_marked(t, [s for s in asana.stories(t["gid"]) if _between(s.get("created_at"), start, end)])
+        except Exception as e:  # noqa: BLE001
+            log.warning("end of day: warm board offers: %s", e)
     # 📞 call cards booked today (comment "call tomorrow" / "mark hot")
     if a.get("needs_rodrigo"):
         try:
@@ -294,6 +343,7 @@ def collect(conn, cfg: Any, asana, run_date: str) -> dict[str, Any]:
         try:
             b = board_activity(conn, cfg, asana, start, end)
             d.update({k: b[k] for k in ("moves", "comments", "numbers", "call_cards", "calls", "board")}, asana_ok=b["ok"])
+            d["offers"] += field_offers(conn, b["marked_offers"])
         except Exception as e:  # noqa: BLE001 — the report still goes out with the engine's own numbers
             log.warning("end of day: Asana history failed: %s", e)
             d["asana_error"] = str(e)[:200]
@@ -309,6 +359,8 @@ def collect(conn, cfg: Any, asana, run_date: str) -> dict[str, Any]:
     emailed = {key(x) for x in d["emails"]}
     d["field_live"] = _field_live(cfg, start)
     called = {key(x) for x in d["calls"]} | {key(m) for m in d["moves"] if m["verdict"] in TALKED}
+    offered = {key(x) for x in d["offers"] if x.get("marked")}      # an offer from his own email is an email to that agent
+    emailed |= offered
     talked = called - emailed
     d["counts"] = {"emailed": len(emailed), "first_emails": sum(1 for x in d["emails"] if x["kind"] == "first"),
                    "answers": sum(1 for x in d["emails"] if x["kind"] == "answer"), "talked": len(talked), "called": len(called),
@@ -343,6 +395,10 @@ def history(conn, cfg: Any, run_date: str, today: dict[str, int], days: int = 7)
 
 # ---------- the email ----------
 
+def _offer_label(x: dict[str, Any]) -> str:
+    return "Offer sent (you marked the card)" if x.get("marked") else f"Offer {money(x['price'])}"
+
+
 FOOT_LIVE = ("Calls come from the Called? field on the card: set it to Yes the day you call and that card counts, wherever it sits. "
              "A comment that says you called, spoke or left a voicemail counts too. A card moved without either is not counted as a call.")
 FOOT_OLD = ("Calls are read from the board (Aircall is not connected): a card you took off Fresh Leads into a working column "
@@ -376,7 +432,7 @@ def build_text(d: dict[str, Any]) -> str:
     lines += [f"- {_et_time(x['at'])} · {x['agent']} ({x['class']}): {x['said']}" for x in d["replies"]] or ["- none"]
     if d["offers"] or d["numbers"]:
         lines += ["", "## Numbers and offers", ""]
-        lines += [f"- Offer {money(x['price'])} on {x['street']}, {x['city']} (asking {money(x['list_price'])})" for x in d["offers"]]
+        lines += [f"- {_offer_label(x)} on {x['street']}, {x['city']} (asking {money(x['list_price'])})" for x in d["offers"]]
         lines += [f"- Numbers posted on {x['name']}" for x in d["numbers"]]
     if d["comments"]:
         lines += ["", "## Your comments", ""] + [f"- {_et_time(x['at'])} · {x['name']}: {x['text']}" for x in d["comments"]]
@@ -466,7 +522,7 @@ def build_html(d: dict[str, Any]) -> str:
 
     # numbers and offers
     if d["offers"] or d["numbers"]:
-        trs = [[f'<b>{e(x["street"])}</b>, {e(x["city"])}', e(f"Offer {money(x['price'])}"),
+        trs = [[f'<b>{e(x["street"])}</b>, {e(x["city"])}', e(_offer_label(x)),
                 e(f"ask {money(x['list_price'])}")] for x in d["offers"]]
         trs += [[link(x["gid"], x["name"]), e("Numbers posted"), ""] for x in d["numbers"]]
         rows.append(section("Numbers and offers", table(["", "", ""], trs, right={2}), "On the cards"))

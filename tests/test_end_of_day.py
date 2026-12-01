@@ -1,5 +1,6 @@
 """End-of-day report (Rodrigo, 2026-10-29): who he moved off Fresh Leads, what he deleted, calls (best guess), emails,
 replies, numbers, and where he stands against 25 leads a day."""
+import json
 from datetime import datetime, timezone
 
 from titan import end_of_day as eod
@@ -187,3 +188,29 @@ def test_the_called_field_is_who_he_called(conn, cfg):
     text = eod.build_text(d)
     assert "## Who you called" in text and "Ana Ruiz" in text and "Moved, no call marked" in text
     assert "Who you called" in eod.build_html(d)
+
+
+def test_offer_sent_field_counts_offers_from_his_own_email(loaded, cfg):
+    """Rodrigo, 2026-12-01: "add a field to the cards where it says offer sent, and if it has two properties I could put yes
+    to both ... I send offers on my own email too"."""
+    day, t = "2026-12-01", "2026-12-01T{}:00.000Z"
+    a = board()
+    for c in a.cards.values():
+        c["modified_at"] = t.format("16:00")
+    pids = [r[0] for r in loaded.execute("SELECT id FROM properties ORDER BY id LIMIT 3")]
+    agent = loaded.execute("SELECT id FROM agents LIMIT 1").fetchone()[0]
+    for gid, ids in (("c1", pids[:2]), ("c2", pids[2:3])):
+        loaded.execute("INSERT INTO outreach(agent_id, property_ids, channel, kind, status, body, asana_task_id, created_at, run_date) VALUES(?,?,?,?,?,?,?,?,?)",
+                       (agent, json.dumps(ids), "email", "first_touch", "sent", "x", gid, "2026-11-01T00:00:00Z", "2026-11-01"))
+    loaded.execute("INSERT INTO offers(property_id, outreach_id, price, status, sent_at, updated_at) VALUES(?,?,?,?,?,?)",
+                   (pids[2], 9999, 250000, "SENT", "2026-11-20T15:00:00Z", "2026-11-20T15:00:00Z"))
+    a.field("c1", "Yes", t.format("15:00"), name="Offer sent?")
+    a.field("c1", "Yes", t.format("15:01"), name="Offer sent · 2nd house?")              # both houses on one card
+    a.field("c2", "Yes", t.format("15:02"), name="Offer sent?")                          # the engine's own older offer: in the log already
+    a.field("c3", "Yes", t.format("15:03"), name="Offer sent?"); a.field("c3", "No", t.format("15:04"), name="Offer sent?")
+    d = collect(loaded, cfg, a, day)
+    mine = [x for x in d["offers"] if x.get("marked")]
+    streets = {r[0] for r in loaded.execute("SELECT street FROM properties WHERE id IN (?,?)", pids[:2])}
+    assert {x["street"] for x in mine} == streets and len(mine) == 2
+    assert d["counts"]["offers"] == 2 and d["counts"]["touched"] >= 1
+    assert "Offer sent (you marked the card)" in eod.build_text(d) and "you marked the card" in eod.build_html(d)

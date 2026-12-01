@@ -34,3 +34,19 @@ def test_cards_get_phone_and_address_once(loaded, cfg, tmp_path, monkeypatch):
     loaded.execute("UPDATE agents SET phone='+15615550199'")
     assert card_fields.sync(loaded, cfg, fa)["written"] >= 1          # a new phone is written
     assert fa.values[gid]["f-phone"] == "(561) 555-0199"
+
+
+def test_offer_sent_fields_go_on_the_house_boards_and_the_engines_own_offers_are_marked(loaded, cfg, tmp_path, monkeypatch):
+    asana, _ = _cards(loaded, cfg, tmp_path, monkeypatch)
+    fa = FieldAsana()
+    fa.__dict__.update({k: v for k, v in asana.__dict__.items()})
+    fa.ensure_enum_field = lambda name, options=("Yes", "No"): (f"e-{name}", {"Yes": f"yes-{name}", "No": f"no-{name}"})
+    import json
+    gid, pids = loaded.execute("SELECT asana_task_id, property_ids FROM outreach WHERE asana_task_id<>'' ORDER BY id LIMIT 1").fetchone()
+    pid = json.loads(pids)[0]
+    loaded.execute("INSERT INTO offers(property_id, outreach_id, price, status, sent_at, updated_at) VALUES(?,?,?,?,?,?)",
+                   (pid, 9999, 250000, "SENT", "2026-11-20T15:00:00Z", "2026-11-20T15:00:00Z"))
+    assert card_fields.sync_offer_fields(loaded, cfg, fa)["marked"] == 1
+    assert fa.values[gid]["e-Offer sent?"] == "yes-Offer sent?"
+    assert (str(cfg["outreach"]["asana"]["project"]), "e-Offer sent · 2nd house?") in fa.on_board
+    assert card_fields.sync_offer_fields(loaded, cfg, fa)["marked"] == 0          # once per offer: he can set it back to No

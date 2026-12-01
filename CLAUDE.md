@@ -881,12 +881,26 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   comps-vs-me`** (Mac, reads only, `reports/comps_vs_me.csv`): every house he priced (offers sent, price decisions) next to the
   engine's MAO and the bottom line's offer, with the lean and the miss per comps grade. Not built: auto-correcting the ARV by the
   measured lean (his call once the numbers are in); a dollar adjustment for pool / baths (ranking only).
+- **"Offer sent?" fields on the house cards (Rodrigo, 2026-12-01: "add a field to the cards where it says offer sent, and if it has
+  two properties I could put yes to both … I send offers on my own email too, so if I change it, just like I am changing talked to")**:
+  two Yes / No fields, "Offer sent?" (the card's first house) and "Offer sent · 2nd house?" (`card_fields.OFFER_FIELDS`, config
+  `report.end_of_day.offer_fields`), created by the engine and put on the MLS and Warm Leads boards (`card_fields.sync_offer_fields`,
+  inside the approvals stage `card_fields`). He sets Yes when he sends an offer from his own email; the engine sets Yes itself, once,
+  for every offer it sent (`offer_marks`; off switch `outreach.asana.offer_field_auto: false`; it never sets No). End-of-day report:
+  a card marked Yes that day whose house is not in the offer log is an offer ("Offer sent (you marked the card)", no price), counts
+  in "offers sent" and toward the 25 as an agent emailed (`end_of_day.field_offers`); Yes then back to No = nothing. Not built: these
+  hand-marked offers on the live board page, in the offer log / scoreboard (no price is known), the 1031 boards.
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
 - (none)
 
 ## Current status
+- 2026-12-01 ~4pm ET, RESUME HERE: **"Offer sent?" fields built** (Decisions → "Offer sent?" fields). Tested on fixtures only (2 tests;
+  suite passes except the same 3 + test_webhook). NOT live: the fields appear on the boards at the Mac's first approvals round after
+  it pulls `claude/gracious-pasteur-xszqis` (the cloud has no ASANA_TOKEN and the connector cannot create fields). Watch on that
+  round: `card_fields` output has `offers_marked` (the engine's ~10 past offers get Yes, so today's Asana history shows those; the
+  report does not count them again), and the two fields show on a card. Unverified live: Asana's create-dropdown call.
 - 2026-12-01 ~1:30pm ET (Mac), RESUME HERE: **comps fixes pulled and run on real data** (95e2a37, fast-forward; tests pass, doctor
   9 ok / 0 fail). **Found: the daily comps loop had crashed every morning since Nov 10** at the re-value step (`working_set` choked on
   1031 card ids like "loopnet:…"; last re-value on file was Nov 9). Fixed (skips non-house ids). **Claude's comp reviews all failed

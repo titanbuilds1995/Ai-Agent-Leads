@@ -350,6 +350,8 @@ report:
   end_of_day:                      # Rodrigo, 2026-10-29: a report of the day's activity every evening (titan/end_of_day.py)
     hour_et: 19                    # sent by the first check-replies run after 7pm ET (no cron change needed)
     daily_goal: 25                 # leads emailed or talked to per day
+    called_field: "Called?"        # Rodrigo, 2026-12-01: the Yes / No field on the MLS board; Yes set that day = a call
+    called_field_since: "2026-12-01"   # before this day a card moved off Fresh Leads with no comment still counts as "probably called"
   live_board:                      # Rodrigo, 2026-11-30: the website's hourly board (titan/activity.py, dashboard/public/live.html)
     enabled: true
     days: 14                       # days kept on the page, each with its 24 hours

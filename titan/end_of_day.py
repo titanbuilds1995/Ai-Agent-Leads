@@ -8,9 +8,12 @@ Where each number comes from:
   so moves made before this was installed (or while the Mac slept) still count.
 - Deletes: a deleted card leaves no story, so `track_board` (every check-replies / approvals run) remembers where every card
   sat; a card that vanished and answers 404 was deleted, from the column it was last seen in.
-- Calls: Aircall is not connected, so a call is read from what he does on the board: a card he took off Fresh Leads into a
-  working column without a comment (his habit: he looked, he called), a comment that says he called / spoke / left a
-  voicemail, a 📞 call card. Shown as "best guess" and counted apart from emails.
+- Calls (Rodrigo, 2026-12-01: "I made a called field on Asana MLS board, so now we can track exactly who I call"): the
+  board's "Called?" field. Asana keeps a "changed Called? to Yes" story with the time, so every card he marked Yes today
+  is a call, wherever the card sits (he does not have to move it). A comment that says he called / spoke / left a
+  voicemail still counts. The old guess (a card taken off Fresh Leads with no comment = "probably called") is only used
+  for days before the field existed (`report.end_of_day.called_field_since`); from then on such a card is shown as
+  "Moved, no call marked" and does not count.
 - Emails, replies, offers: the engine's own database.
 Goal = distinct agents emailed or talked to today (an agent emailed and called counts once). Eliminated cards are shown
 but don't count: nobody was contacted.
@@ -36,6 +39,8 @@ AUTOPILOT = f"{BOT} Autopilot:"
 
 ELIMINATED, APPROVED, CALLED, PROBABLY_CALLED, COMMENTED = (
     "Eliminated", "Approved to send", "Called (your comment)", "Probably called", "Reviewed, asked for changes")
+CALLED_FIELD, NOT_MARKED = "Called", "Moved, no call marked"
+TALKED = (CALLED, CALLED_FIELD, PROBABLY_CALLED)
 
 
 def _cfg(cfg: Any) -> dict[str, Any]:
@@ -48,6 +53,30 @@ def goal(cfg: Any) -> int:
 
 def _a(cfg: Any) -> dict[str, Any]:
     return cfg.get("outreach.asana", {}) or {}
+
+
+def called_field(cfg: Any) -> str:
+    return str(_cfg(cfg).get("called_field") or "Called?")
+
+
+def _field_live(cfg: Any, start: datetime) -> bool:
+    """True from the day the Called? field exists: the no-comment guess stops counting as a call."""
+    since = str(_cfg(cfg).get("called_field_since") or "2026-12-01")
+    return start.astimezone(ET).strftime("%Y-%m-%d") >= since
+
+
+def _norm(name: str | None) -> str:
+    return re.sub(r"[^a-z0-9]", "", (name or "").lower())
+
+
+def marked_called(stories: list[dict[str, Any]], field: str) -> dict[str, Any] | None:
+    """The story where he set the Called? field to Yes, when that is how the field stands after the last change among
+    `stories` (Yes and then back to No / blank = not a call)."""
+    changes = sorted((s for s in stories if s.get("resource_subtype") == "enum_custom_field_changed"
+                      and _norm((s.get("custom_field") or {}).get("name")) == _norm(field)), key=lambda s: s.get("created_at") or "")
+    if changes and _norm((changes[-1].get("new_enum_value") or {}).get("name")) == "yes":
+        return changes[-1]
+    return None
 
 
 def _section_of(t: dict[str, Any], project: str) -> tuple[str | None, str]:
@@ -189,7 +218,8 @@ def offers_sent(conn, start_s: str, end_s: str) -> list[dict[str, Any]]:
 def board_activity(conn, cfg: Any, asana, start: datetime, end: datetime, max_cards: int = 300) -> dict[str, Any]:
     """Moves, comments, numbers and call cards from today's Asana history."""
     a = _a(cfg)
-    out: dict[str, Any] = {"moves": [], "comments": [], "numbers": [], "call_cards": [], "board": {}, "ok": False}
+    out: dict[str, Any] = {"moves": [], "comments": [], "numbers": [], "call_cards": [], "calls": [], "board": {}, "ok": False}
+    field, live = called_field(cfg), _field_live(cfg, start)
     tasks = asana.project_tasks(a["project"], completed_since=iso(start))
     for t in tasks:
         if not t.get("completed"):
@@ -209,6 +239,11 @@ def board_activity(conn, cfg: Any, asana, start: datetime, end: datetime, max_ca
             out["comments"].append({"gid": t["gid"], "name": t.get("name"), "text": " ".join(s["text"].split())[:220], "at": s["created_at"]})
         if any((s.get("text") or "").startswith(NUMBERS_PREFIX) for s in today):
             out["numbers"].append({"gid": t["gid"], "name": t.get("name")})
+        call = marked_called(today, field)
+        if call:
+            out["calls"].append({"gid": t["gid"], "name": t.get("name"), "at": call.get("created_at"),
+                                 "in": _section_of(t, a["project"])[1] if not t.get("completed") else "Completed",
+                                 "agent_id": _agent_for_card(conn, t["gid"])})
         moves = [s for s in today if s.get("resource_subtype") == "section_changed"]
         if not moves:
             continue
@@ -222,6 +257,8 @@ def board_activity(conn, cfg: Any, asana, start: datetime, end: datetime, max_ca
         said = " ".join(s["text"] for s in mine)
         if _kind(now_in) == "skip" or to_skip:
             verdict = ELIMINATED
+        elif call:
+            verdict = CALLED_FIELD
         elif CALLED_RE.search(said):
             verdict = CALLED
         elif _kind(now_in) == "approved" or now_in in ("Sent · no answer yet", "Completed"):
@@ -231,7 +268,7 @@ def board_activity(conn, cfg: Any, asana, start: datetime, end: datetime, max_ca
         elif mine:
             verdict = COMMENTED
         else:
-            verdict = PROBABLY_CALLED
+            verdict = NOT_MARKED if live else PROBABLY_CALLED
         out["moves"].append({"gid": t["gid"], "name": t.get("name"), "from": (first.get("old_section") or {}).get("name") or "?",
                              "to": now_in, "at": first.get("created_at"), "verdict": verdict, "agent_id": _agent_for_card(conn, t["gid"])})
     # 📞 call cards booked today (comment "call tomorrow" / "mark hot")
@@ -251,12 +288,12 @@ def collect(conn, cfg: Any, asana, run_date: str) -> dict[str, Any]:
     start, end = parse_iso(start_s), parse_iso(end_s)
     d: dict[str, Any] = {"date": run_date, "goal": goal(cfg), "emails": emails_sent(conn, start_s, end_s),
                          "replies": replies_in(conn, start_s, end_s), "offers": offers_sent(conn, start_s, end_s),
-                         "moves": [], "comments": [], "numbers": [], "call_cards": [], "board": {}, "asana_ok": False, "deleted": []}
+                         "moves": [], "comments": [], "numbers": [], "call_cards": [], "calls": [], "board": {}, "asana_ok": False, "deleted": []}
     if asana is not None and _a(cfg).get("project"):
         track_board(conn, cfg, asana)
         try:
             b = board_activity(conn, cfg, asana, start, end)
-            d.update({k: b[k] for k in ("moves", "comments", "numbers", "call_cards", "board")}, asana_ok=b["ok"])
+            d.update({k: b[k] for k in ("moves", "comments", "numbers", "call_cards", "calls", "board")}, asana_ok=b["ok"])
         except Exception as e:  # noqa: BLE001 — the report still goes out with the engine's own numbers
             log.warning("end of day: Asana history failed: %s", e)
             d["asana_error"] = str(e)[:200]
@@ -270,10 +307,12 @@ def collect(conn, cfg: Any, asana, run_date: str) -> dict[str, Any]:
     def key(x: dict[str, Any]) -> str:
         return f"a{x['agent_id']}" if x.get("agent_id") else f"c{x.get('gid')}"
     emailed = {key(x) for x in d["emails"]}
-    talked_moves = [m for m in d["moves"] if m["verdict"] in (CALLED, PROBABLY_CALLED)]
-    talked = {key(m) for m in talked_moves} - emailed
+    d["field_live"] = _field_live(cfg, start)
+    called = {key(x) for x in d["calls"]} | {key(m) for m in d["moves"] if m["verdict"] in TALKED}
+    talked = called - emailed
     d["counts"] = {"emailed": len(emailed), "first_emails": sum(1 for x in d["emails"] if x["kind"] == "first"),
-                   "answers": sum(1 for x in d["emails"] if x["kind"] == "answer"), "talked": len(talked),
+                   "answers": sum(1 for x in d["emails"] if x["kind"] == "answer"), "talked": len(talked), "called": len(called),
+                   "marked_called": len(d["calls"]),
                    "touched": len(emailed | talked), "eliminated": sum(1 for m in d["moves"] if m["verdict"] == ELIMINATED) + len(d["deleted"]),
                    "off_fresh": sum(1 for m in d["moves"] if _kind(m["from"]) == "fresh") + sum(1 for x in d["deleted"] if _kind(x["from"]) == "fresh"),
                    "replies": len(d["replies"]), "offers": len(d["offers"]), "comments": len(d["comments"]),
@@ -304,6 +343,11 @@ def history(conn, cfg: Any, run_date: str, today: dict[str, int], days: int = 7)
 
 # ---------- the email ----------
 
+FOOT_LIVE = ("Calls come from the Called? field on the card: set it to Yes the day you call and that card counts, wherever it sits. "
+             "A comment that says you called, spoke or left a voicemail counts too. A card moved without either is not counted as a call.")
+FOOT_OLD = ("Calls are read from the board (Aircall is not connected): a card you took off Fresh Leads into a working column "
+            "with no comment counts as a call, so does a comment that says you called, spoke or left a voicemail.")
+
 def subject(d: dict[str, Any]) -> str:
     day = datetime.strptime(d["date"], "%Y-%m-%d").strftime("%a %b %-d")
     return f"Titan end of day {day} · {d['counts']['touched']} of {d['goal']} leads"
@@ -315,12 +359,14 @@ def build_text(d: dict[str, Any]) -> str:
     left = d["goal"] - c["touched"]
     lines = [f"# Titan end of day — {day}", "",
              f"**Goal: {c['touched']} of {d['goal']} leads emailed or talked to** · " + (f"{left} short" if left > 0 else "goal hit"),
-             f"- Emailed {c['emailed']} agents ({c['first_emails']} first emails, {c['answers']} answers) · talked to {c['talked']} more (best guess, see below)",
+             f"- Emailed {c['emailed']} agents ({c['first_emails']} first emails, {c['answers']} answers) · called {c['called']} ({c['talked']} of them not emailed today)",
              f"- Off Fresh Leads today: {c['off_fresh']} · eliminated {c['eliminated']} (Skip + deleted) · replies in {c['replies']} · offers sent {c['offers']}",
              f"- Your comments {c['comments']} · numbers posted {c['numbers']} · call cards {c['call_cards']}", ""]
     if not d.get("asana_ok"):
         lines += ["_Asana could not be read tonight, so moves, deletes and calls are missing: " + (d.get("asana_error") or "no ASANA_TOKEN") + "_", ""]
-    lines += ["## Who you moved", ""]
+    lines += ["## Who you called", ""]
+    lines += [f"- {_et_time(x['at'])} · {x['name']} · in {x['in']}" for x in d["calls"]] or ["- nobody marked Called? = Yes today"]
+    lines += ["", "## Who you moved", ""]
     lines += [f"- {_et_time(m['at'])} · {m['name']} · {m['from']} → {m['to']} · **{m['verdict']}**" for m in d["moves"]] or ["- nobody"]
     if d["deleted"]:
         lines += ["", "## Deleted", ""] + [f"- {x['name']} (was in {x['from']})" for x in d["deleted"]]
@@ -337,8 +383,7 @@ def build_text(d: dict[str, Any]) -> str:
     lines += ["", "## Last 7 days", ""]
     lines += [f"- {h['date']}: {h['touched']} of {d['goal']} ({h['emailed']} emailed" + (f", {h['talked']} talked)" if h["tracked"] else ", calls not tracked)")
               for h in d["history"]]
-    lines += ["", "Calls are read from the board (Aircall is not connected): a card you took off Fresh Leads into a working column "
-              "with no comment counts as a call, so does a comment that says you called, spoke or left a voicemail."]
+    lines += ["", FOOT_LIVE if d.get("field_live", True) else FOOT_OLD]
     return "\n".join(lines)
 
 
@@ -374,7 +419,7 @@ def build_html(d: dict[str, Any]) -> str:
                 f'<tr>{fill}{rest}</tr></table></td></tr>')
     rows.append(f'<tr><td style="padding:18px 24px 0">' + tiles([
         ("Emailed", str(c["emailed"]), f"{c['first_emails']} first emails · {c['answers']} answers"),
-        ("Talked to", str(c["talked"]), "best guess from the board"),
+        ("Called", str(c["called"]), f"{c['marked_called']} marked Called? on the card" if d.get("field_live", True) else "best guess from the board"),
         ("Off Fresh Leads", str(c["off_fresh"]), f"eliminated {c['eliminated']} (Skip + deleted)"),
         ("Replies in", str(c["replies"]), f"offers sent {c['offers']} · numbers {c['numbers']}"),
     ]) + "</td></tr>")
@@ -385,8 +430,15 @@ def build_html(d: dict[str, Any]) -> str:
 
     # who he moved
     tone = {ELIMINATED: (BAD, BAD_SOFT), APPROVED: (GOOD, GOOD_SOFT), CALLED: (GOLD_INK, GOLD_SOFT),
-            PROBABLY_CALLED: (GOLD_INK, GOLD_SOFT), COMMENTED: (MUTED, SUNK)}
+            PROBABLY_CALLED: (GOLD_INK, GOLD_SOFT), COMMENTED: (MUTED, SUNK), CALLED_FIELD: (GOOD, GOOD_SOFT), NOT_MARKED: (MUTED, SUNK)}
     link = lambda gid, name: f'<a href="{e(card_url(gid))}" style="color:{INK};text-decoration:none"><b>{e(name)}</b></a>'  # noqa: E731
+    if d["calls"]:
+        trs = [[link(x["gid"], x["name"]) + f'<br><span style="color:{MUTED};font-size:12px">in {e(x["in"])}</span>',
+                pill("Called", GOOD, GOOD_SOFT), e(_et_time(x["at"]))] for x in d["calls"]]
+        rows.append(section("Who you called", table(["Card", "", "Time"], trs, right={2}), f"{len(d['calls'])} marked Called? = Yes today"))
+    elif d.get("field_live", True) and d.get("asana_ok"):
+        rows.append(section("Who you called", panel(f'<span style="color:{MUTED}">No card was marked Called? = Yes today.</span>'),
+                            "From the Called? field"))
     if d["moves"] or d["deleted"]:
         trs = [[link(m["gid"], m["name"]) + f'<br><span style="color:{MUTED};font-size:12px">{e(m["from"])} → {e(m["to"])}</span>',
                 pill(m["verdict"], *tone[m["verdict"]]), e(_et_time(m["at"]))] for m in d["moves"]]
@@ -441,8 +493,7 @@ def build_html(d: dict[str, Any]) -> str:
         rows.append(section("The board tonight", table(["", ""], trs, right={1}), "Cards per column"))
 
     rows.append(f'<tr><td style="padding:28px 24px 30px;font-family:{MONO};font-size:10.5px;letter-spacing:.06em;color:{FAINT};line-height:1.6">'
-                f'Calls are read from the board (Aircall is not connected): a card you took off Fresh Leads into a working column with no '
-                f'comment counts as a call; so does a comment that says you called, spoke or left a voicemail. An agent emailed and called '
+                f'{e(FOOT_LIVE if d.get("field_live", True) else FOOT_OLD)} An agent emailed and called '
                 f'counts once. Eliminated cards are shown but are not part of the 25.</td></tr>')
     return ('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             '<meta name="color-scheme" content="light only"><title>Titan end of day</title></head>'

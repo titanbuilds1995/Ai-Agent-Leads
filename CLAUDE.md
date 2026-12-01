@@ -858,12 +858,25 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   existed: an engine comment within 20 s of the move = the engine's). Runs at the end of the comments pass (every 5 min), the approvals
   round and check-replies; uploads only when a number changed (Blob operations are metered). The page refreshes every minute. Also: the
   offer log now picks up an offer sent from a first-email card (`variant offer:*`), which it missed.
+- **Calls come from the "Called?" field (Rodrigo, 2026-12-01: "I made a called field on Asana MLS board, so now we can track
+  exactly who I call for our end of day report")**: enum field "Called?" (Yes / No, gid 1221056489763163) on the MLS board (project
+  1219847112999805, now named "Titan Outreach — MLS DEALS"). Asana keeps a "changed Called? to Yes" story with the time;
+  `end_of_day.marked_called` reads it for every card changed that day, so a card he marks Yes is a call wherever it sits (no move
+  needed; Yes then back to No = not a call). The report has a "Who you called" section and a "Called" tile; a comment saying called /
+  spoke / voicemail still counts. **The old guess is off** from `report.end_of_day.called_field_since` (2026-12-01): a card taken off
+  Fresh Leads with no comment is shown "Moved, no call marked" and does not count toward the 25. The engine never writes this
+  field. Not built: calls on the live board page, the Warm Leads board (the field is only on the MLS board), a second call to the same
+  agent on a later day (he would set the field blank and Yes again).
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
 - (none)
 
 ## Current status
+- 2026-12-01 ~9:45am ET, RESUME HERE: **end-of-day report reads the Called? field** (Decisions → Calls come from the "Called?"
+  field). Story shape checked live on Innocent Ville's card (marked Yes 9:28am ET). 1 test; suite passes except the usual ones the
+  cloud lacks packages for. Not run on the Mac: after it pulls `claude/charming-rubin-2dnmow`, `make eod-report` shows it; tonight's
+  7pm report is the first real one. Watch: "Who you called" lists the cards he marked, and the goal count drops vs. the old guess.
 - 2026-12-01 ~7:25am ET: **Mac back since Mon Nov 30 ~8am ET** (report 8:18am, board worked all day; today's report not in yet at
   7:25am). Rodrigo ran "numbers" on Eddy Gervais, Krisztina Kupfer, Belinda Murphy: bottom lines + offer drafts posted, all handled.
   Fixed: the second reader objected on EVERY offer to his standing terms and the "acquisitions manager … approved the numbers" Cc line

@@ -112,9 +112,11 @@ class Asana:
             params["offset"] = nxt
 
     def stories(self, task: str) -> list[dict[str, Any]]:
-        """A card's full history: comments plus Asana's own "moved this task from X to Y" stories (section_changed)."""
+        """A card's full history: comments, Asana's own "moved this task from X to Y" stories (section_changed) and field
+        changes (enum_custom_field_changed: which field, the new value)."""
         return self._req("GET", f"/tasks/{task}/stories", params={
-            "opt_fields": "type,resource_subtype,text,created_at,old_section.name,new_section.name,new_section.project"}) or []
+            "opt_fields": "type,resource_subtype,text,created_at,old_section.name,new_section.name,new_section.project,"
+                          "custom_field.name,new_enum_value.name"}) or []
 
     def task_state(self, task: str) -> dict[str, Any] | None:
         """The card, or None when it was deleted (Asana answers 404)."""

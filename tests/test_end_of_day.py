@@ -31,6 +31,10 @@ class FakeAsana:
     def say(self, gid, text, at):
         self.history.setdefault(gid, []).append({"type": "comment", "resource_subtype": "comment_added", "text": text, "created_at": at})
 
+    def field(self, gid, value, at, name="Called?"):
+        self.history.setdefault(gid, []).append({"resource_subtype": "enum_custom_field_changed", "type": "system", "created_at": at,
+                                                 "custom_field": {"name": name}, "new_enum_value": {"name": value} if value else None})
+
     def delete(self, gid):
         self.cards.pop(gid)
         self.deleted.add(gid)
@@ -161,3 +165,25 @@ def test_1031_broker_emails_do_not_count_toward_the_house_goal(loaded, cfg):
                                                        f"2026-10-29T15:0{i}:00Z", f"z{i}"))
     d = collect(loaded, cfg, a, DAY)
     assert d["counts"]["emailed"] == 1 and d["counts"]["answers"] == 0
+
+
+def test_the_called_field_is_who_he_called(conn, cfg):
+    """Rodrigo, 2026-12-01: "I made a called field on Asana MLS board, so now we can track exactly who I call"."""
+    day, t = "2026-12-01", "2026-12-01T{}:00.000Z"
+    a = board()
+    for c in a.cards.values():
+        c["modified_at"] = t.format("16:00")
+    a.field("c1", "Yes", t.format("15:00"))                                        # called, card left in Fresh Leads
+    a.field("c2", "Yes", t.format("15:05")); a.move("c2", NEEDS_ME, t.format("15:06"))
+    a.move("c3", NEEDS_ME, t.format("15:10"))                                      # moved, nothing marked: no longer a call
+    a.field("c4", "Yes", t.format("15:20")); a.field("c4", "No", t.format("15:21"))    # marked by mistake, taken back
+    a.field("c5", "Yes", "2026-11-30T15:00:00.000Z")                               # yesterday's call is not today's
+    a.move("c6", NEEDS_ME, t.format("15:30")); a.say("c6", "left a voicemail", t.format("15:31"))
+    d = collect(conn, cfg, a, day)
+    assert [x["gid"] for x in d["calls"]] == ["c1", "c2"] and d["calls"][0]["in"] == "Fresh Leads"
+    assert {m["gid"]: m["verdict"] for m in d["moves"]} == {"c2": eod.CALLED_FIELD, "c3": eod.NOT_MARKED, "c6": CALLED}
+    c = d["counts"]
+    assert c["called"] == 3 and c["talked"] == 3 and c["touched"] == 3 and c["marked_called"] == 2
+    text = eod.build_text(d)
+    assert "## Who you called" in text and "Ana Ruiz" in text and "Moved, no call marked" in text
+    assert "Who you called" in eod.build_html(d)

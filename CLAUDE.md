@@ -873,6 +873,11 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-01 ~10:20am ET (Mac): pulled the Called? field change (5fe8e6f, fast-forward; this branch IS the repo's default). Tests
+  pass, doctor 9 ok / 0 fail (first try: Anthropic "Connection error", fine on the re-run). `end-of-day --print` (nothing sent): "Who
+  you called" lists 3 cards marked Yes: Innocent Ville 9:28am, Melissa Sanchez 10:02am (card in Skip), Raquel Barrera Ramirez 10:05am.
+  Goal 7 of 25 (4 emailed, 3 called). No errors. Open, his call: a card marked Called? = Yes and then dragged to Skip (Melissa) still
+  counts toward the 25; under the old rule an eliminated card never counted. Tonight's 7pm report is the first real one.
 - 2026-12-01 ~9:45am ET, RESUME HERE: **end-of-day report reads the Called? field** (Decisions → Calls come from the "Called?"
   field). Story shape checked live on Innocent Ville's card (marked Yes 9:28am ET). 1 test; suite passes except the usual ones the
   cloud lacks packages for. Not run on the Mac: after it pulls `claude/charming-rubin-2dnmow`, `make eod-report` shows it; tonight's

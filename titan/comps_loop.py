@@ -41,13 +41,14 @@ REVIEW_SCHEMA = {
     "type": "object",
     "properties": {
         "drop": {"type": "array", "items": {"type": "object", "properties": {"key": {"type": "string"}, "reason": {"type": "string"}},
-                                            "required": ["key", "reason"]}},
+                                            "required": ["key", "reason"], "additionalProperties": False}},
         "subject_flags": {"type": "array", "items": {"type": "string"}},
         "arv_low": {"type": "integer"}, "arv_high": {"type": "integer"},
         "confidence": {"type": "string", "enum": ["low", "medium", "high"]},
         "note": {"type": "string"},
     },
     "required": ["drop", "subject_flags", "arv_low", "arv_high", "confidence", "note"],
+    "additionalProperties": False,
 }
 
 REVIEW_SYSTEM = """You are the comps reviewer for a South Florida wholesaler (Titan Realty Investments). You get ONE subject listing
@@ -240,6 +241,8 @@ def working_set(conn, limit: int = 400) -> list[dict[str, Any]]:
     cards: dict[int, tuple[int, str]] = {}
     for r in conn.execute("SELECT id, property_ids, asana_task_id FROM outreach WHERE asana_task_id IS NOT NULL ORDER BY id"):
         for pid in json.loads(r["property_ids"] or "[]"):
+            if not str(pid).isdigit():                                # 1031 cards carry ids like "loopnet:123": not houses
+                continue
             cards[int(pid)] = (r["id"], r["asana_task_id"])          # the newest card for the house wins
     rows = conn.execute("SELECT p.*, v.arv, v.arv_method, v.comp_grade, v.rating, v.comp_count FROM properties p LEFT JOIN valuations v ON v.property_id=p.id "
                         "WHERE p.lead_status NOT IN (" + ",".join("?" * len(DEAD_STATUSES)) + ")", DEAD_STATUSES).fetchall()

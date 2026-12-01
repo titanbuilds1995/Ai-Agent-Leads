@@ -887,6 +887,21 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-01 ~1:30pm ET (Mac), RESUME HERE: **comps fixes pulled and run on real data** (95e2a37, fast-forward; tests pass, doctor
+  9 ok / 0 fail). **Found: the daily comps loop had crashed every morning since Nov 10** at the re-value step (`working_set` choked on
+  1031 card ids like "loopnet:…"; last re-value on file was Nov 9). Fixed (skips non-house ids). **Claude's comp reviews all failed
+  today** (API 400: schema needs `additionalProperties: false`); fixed in `REVIEW_SCHEMA`, NOT re-run: first reviews = tomorrow's
+  5:30am loop (watch `claude_reviews` > 0). Results: accuracy on real sales 10.7–11.4% typical miss (46–48% within 10%); ARV check
+  on 208–222 renovated sales: off 8.9% typical, runs 2–3% HIGH. comps-vs-me (17 houses he priced): engine MAO typical miss 20.1%,
+  leaned +18.1% before the re-value → 18.4%, +9.8% after. Re-value: 375 stored ARVs changed today (138 by 10%+; 226 up, 149 down),
+  15 card comments posted by the loop. Nothing emailed, no card moved. **Open, his call:** (1) `make comps-check` is NOT read-only:
+  it re-values and stores (127 changes came from it); (2) the tuner flipped settings twice today (8:58am 1.0 mi / ±20% / beds ±1 →
+  1:20pm 0.5 mi / ±30% / beds ±2) and ARVs swung with it (6447 Osprey Landing $717k → $834k → $640k): the back-test gain between
+  settings is inside the noise, so it needs a higher bar or a fixed test sample; (3) the misses vs his prices are mostly NOT the ARV:
+  the houses furthest off (915 Ryanwood, 55 Seminole, 529 23rd Ave N, 890 E 52nd St) have an MAO at 82–125% of asking on houses
+  that sat; the repair / buy-ratio step and the "sat at this price" cap are the next fix, not shading the ARV 3%; (4) the "Bottom
+  line offer: 0.0% miss" line is circular (8 of 10 bottom lines ARE his number), ignore it. 4 of his 17 houses have no comps grade
+  and were not re-valued (no stored sales).
 - 2026-12-01 ~midday ET, RESUME HERE: **comps engine fixes built** (Decisions → Comps fixes). Tested on fixtures only (1 new test;
   suite passes except the same 3 + test_webhook). NOT run on real data: the cloud has no database. On the Mac, after pulling
   `claude/modest-volta-7ff5rt`: `make comps-vs-me` (engine vs his prices), `make comps-check` (accuracy + the new ARV check), then

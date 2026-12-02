@@ -329,6 +329,20 @@ def route_comment(conn, cfg: Any, asana: Asana, t: dict[str, Any], where: str, c
     from . import card_chat as _cc
     asks = rd["question"] if rd else _cc.is_question(feedback)
     nm = needs_me_section(cfg, asana)
+    # Rodrigo, 2026-12-01 (Belinda Murphy): the $455,000 offer was the email on this unsent card; his notes on the house ("we can sell
+    # it for high 800's … bought at around 450-480k") went to the first-email rewriter, whose rules forbid a price, so the offer became
+    # a question email the second reader then objected to. Same rule as a lead card: an offer draft is never rewritten from a general
+    # comment (his number / terms change through "offer N …", the wording through "Answer with: …").
+    from .contact_guard import is_offer
+    if is_offer(card.get("body") or "") and "rewrite" in want and not want & {"numbers", "call", "send"} and not asks:
+        asana.comment(t["gid"], "The offer email on this card is unchanged (I never rewrite an offer from a general comment). To change "
+                                "the number or terms comment them (\"offer 460k, 15 day inspection, 5k escrow\"); to change the wording "
+                                "write it (\"Answer with: Hey ...\"); to send it, drag the card to Approved."
+                                + (f"\n📖 How I read your comment: {rd['why']}" if rd and rd.get("why") else ""))
+        if where != nm and where != a["approved"]:
+            asana.move(t["gid"], nm)
+        n["offer_kept"] = n.get("offer_kept", 0) + 1
+        return True
     if "call" in want:
         n["calls"] += int(cr.call_card(conn, cfg, asana, card, feedback))
     if "numbers" in want:

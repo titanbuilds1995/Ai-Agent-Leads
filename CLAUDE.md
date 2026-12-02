@@ -896,6 +896,11 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-02 ~7:30am ET: morning check. Today's report not in yet (Dec 1's came 9:17am ET); board worked until ~5:25pm ET yesterday.
+  **Belinda Murphy's $455,000 offer was rewritten away** (Dec 1, 4:24pm ET): his notes ("sell it for high 800's … bought at around
+  450-480k … 120k of work") on the unsent offer card went to the first-email rewriter, which forbids a price; the card now holds a
+  no-price question email in Needs Me (not sent). Fixed: `approvals.route_comment` never rewrites an offer card from a general comment
+  (same rule as lead cards); 1 test, suite passes. He re-asks "offer 460k" (or his number) on her card to get the offer back.
 - 2026-12-01 ~4:45pm ET (Mac): **"Offer sent?" fields are live** (6675447 pulled, fast-forward; tests pass, doctor 9 ok / 0 fail).
   One `make approvals-now` round: `card_fields` written 0 / unchanged 1554 / failed 0 / **offers_marked 14**; no "offer fields" error
   in logs/cron.log; the round sent 0 emails (1 approved card waiting, 1 held for feedback; 16 drafted 1031 replies waiting).

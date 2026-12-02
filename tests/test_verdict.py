@@ -239,3 +239,40 @@ def test_send_them_an_email_is_a_rewrite_not_a_hold():
     said = ["Hey I tried calling this number, let's send them an email letting him know there is no Catherine at the number "
             "that I called, just wondering who do I need to get in touch with for this property"]
     assert "rewrite" in cr.classify(said) and "hold" not in cr.classify(said)
+
+
+def test_offer_on_an_unsent_card_is_never_rewritten_from_a_note():
+    # Belinda Murphy, 2026-12-01: his notes on the house turned the $455,000 offer into a no-price question email
+    from titan import approvals
+
+    class Cfg(dict):
+        def get(self, k, d=None):
+            return {"outreach.asana": {"project": "P", "needs_me": "NM", "approved": "AP"}}.get(k, d)
+
+    class FakeAsana:
+        def __init__(self):
+            self.comments, self.moves = [], []
+
+        def comment(self, gid, text):
+            self.comments.append(text)
+
+        def move(self, gid, sec):
+            self.moves.append(sec)
+
+    asana = FakeAsana()
+    body = ("Hey Belinda,\n\nOur offer:\n\n• Price: $455,000, cash\n• 15 day inspection period\n• $5,000 escrow deposit\n\n"
+            "Best regards")
+    card = {"body": body, "outreach_id": 1, "subject": "Offer on 815 South Rd"}
+    note = ["I think we will be able to sell it for high 800's, but it will need to be bought at around 450-480k because it will "
+            "need about 120k of work."]
+    class Reader:          # Claude's reading of his note: about the house, not a send or a numbers ask
+        available = True
+
+        def structured(self, purpose, system, user, schema, max_tokens=0):
+            return {"send": "not_said", "change_email": True, "question": False, "numbers": False, "call": False,
+                    "double_check": False, "hold": False, "read_as": "Your notes on the price and the work."}
+
+    n = {"calls": 0}
+    out = approvals.route_comment(None, Cfg(), asana, {"gid": "g1"}, "NR", card, note, n, "NR", {}, llm=Reader())
+    assert out is True and n.get("offer_kept") == 1
+    assert "unchanged" in asana.comments[0] and asana.moves == ["NM"]

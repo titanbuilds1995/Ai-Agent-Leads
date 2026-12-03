@@ -896,6 +896,11 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-03 ~7:30am ET: morning check. Report on time (none on Dec 2). **0 emails sent Dec 2** although 11 first emails sat in
+  Approved all day: the approvals round did not run in the daytime (the Mac ran at night: replies at 12:46am, run-daily at 5:34am).
+  Those 11 were dragged by **Baby Carvajal** (new Asana user, 1216634461743985); the engine counts them as Rodrigo's go-ahead and his
+  votes. Asked him on a Needs Rodrigo card. "Run the numbers" was posted on 13 Needs Me cards at 8pm ET Dec 2 (answered from 8am).
+  8 houses are back on the market (call list card). Raquel (3242 NW 203rd St) says the seller will negotiate. No code change.
 - 2026-12-02 ~7:30am ET: morning check. Today's report not in yet (Dec 1's came 9:17am ET); board worked until ~5:25pm ET yesterday.
   **Belinda Murphy's $455,000 offer was rewritten away** (Dec 1, 4:24pm ET): his notes ("sell it for high 800's … bought at around
   450-480k … 120k of work") on the unsent offer card went to the first-email rewriter, which forbids a price; the card now holds a

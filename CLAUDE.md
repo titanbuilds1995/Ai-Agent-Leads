@@ -896,6 +896,13 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-02 ~8:05pm ET, RESUME HERE: Rodrigo asked for comps on every card in Needs Me (20 cards, 22 houses; he moved most there
+  Dec 2 afternoon, unsent first emails). The cloud cannot run comps (no database, realtor.com blocked, Mac not attached), so a "Run the
+  numbers on this house: full comps and the bottom line." comment was posted on 19 cards for the Mac's comments pass (first pass 8am
+  ET Dec 3): NUMBERS + read + bottom line each; one-house cards also get the offer draft in place of the unsent first email (Needs Me,
+  nothing sends). NOT posted on Smith Rodrigues (1980 NW 81st Ave, Coral Springs): its email is his own dictated text and an offer
+  draft would replace it. Two cards are townhouses (Maria Pacheco, Lopez Realty). Next: check the 19 cards after 8am ET for the
+  bottom lines, rules-only ones ("Claude was not reachable") and two-house cards.
 - 2026-12-02 ~7:30am ET: morning check. Today's report not in yet (Dec 1's came 9:17am ET); board worked until ~5:25pm ET yesterday.
   **Belinda Murphy's $455,000 offer was rewritten away** (Dec 1, 4:24pm ET): his notes ("sell it for high 800's … bought at around
   450-480k … 120k of work") on the unsent offer card went to the first-email rewriter, which forbids a price; the card now holds a

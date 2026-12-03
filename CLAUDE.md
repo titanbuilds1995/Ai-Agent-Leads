@@ -905,6 +905,11 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-03 ~1:45pm ET (Mac), RESUME HERE: **Claude on the plan works from the background jobs.** Cause of "Not logged in": cron
+  sets LOGNAME but not USER, and the Claude CLI (2.1.335) then cannot read the Mac's own login. `llm.py` now sets USER / LOGNAME for
+  its `claude -p` calls (`cron_claude_check` too); one engine call in a cron-like environment answered through `mac_login`. The
+  `sk-ant-oat` token in .env is dead (79 chars, 401) and `claude setup-token` printed him no token: it is tried and refused once per
+  run, harmless. **The Mac's own login expires 2026-12-18** (`claude auth status`): before then he runs `claude` → /login again.
 - 2026-12-03 ~midday ET (Mac), RESUME HERE: pulled the plan switch (33e6770, fast-forward; tests pass). **`make claude-check` FAILS:
   the token in .env is refused (401 OAuth access token is invalid) and the Mac's own Claude login says "Not logged in".** With the paid
   fallback off and no API credit, every Claude job is down (rewrites, comment reading, answers, second reads, bottom lines, offers,

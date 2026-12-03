@@ -153,6 +153,9 @@ class LLM:
                "--json-schema", json.dumps(schema), "--tools", "", "--max-turns", "3", "--no-session-persistence",
                "--system-prompt", system]
         base = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN")}
+        if not base.get("USER") or not base.get("LOGNAME"):          # cron leaves USER unset; the Mac's Claude login then answers
+            import getpass                                           # "Not logged in" although it is logged in (found 2026-12-03)
+            base["USER"] = base["LOGNAME"] = base.get("USER") or base.get("LOGNAME") or getpass.getuser()
         tok = self.cfg.secret("CLAUDE_CODE_OAUTH_TOKEN")
         # Two logins, tried in turn: the `claude setup-token` token saved in .env, then the Mac's own Claude login (keychain).
         # Either one alone used to be a single point of failure: a refused token stopped every rewrite even while the Mac's

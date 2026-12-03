@@ -877,6 +877,8 @@ def cron_claude_check(cli: str, token: str | None) -> tuple[bool, str]:
     import subprocess
     import tempfile
     env = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": os.path.expanduser("~")}
+    import getpass
+    env["USER"] = env["LOGNAME"] = getpass.getuser()   # cron sets both; without them the Mac's login reads as "Not logged in"
     if token:
         env["CLAUDE_CODE_OAUTH_TOKEN"] = token
     with tempfile.TemporaryDirectory() as tmp:

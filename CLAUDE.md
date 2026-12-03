@@ -923,6 +923,12 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-03 ~5pm ET: **7520 SW 6th Ct, North Lauderdale (short sale, Charmaine Hickey / Lang Realty): AS IS contract drafted by hand**
+  at his price, his standard terms, NOT assignable, inspection clock and 30-day close run from the bank's approval. Handed to him as a
+  PDF in chat (not in this repo: it is public). Not signed, nothing sent. Blank on it: seller's legal name (owner died; whoever signs
+  for the estate), folio, legal description (county site is blocked from the cloud). He asked for a separate letter paying the niece
+  $5,000 after closing: NOT drafted (a payment outside the settlement statement on a short sale); offered a disclosed relocation
+  clause in the contract instead, his attorney's call. Waiting on his answer.
 - 2026-12-03 ~4pm ET, RESUME HERE: **offer out → Warm Leads "Offer out" built** (Decisions → An offer out moves the lead). 3 tests;
   suite passes except the same 3 + test_webhook. NOT run live (the cloud has no database / Asana token). Live after the Mac pulls
   `claude/sharp-ride-2lu0bc`. Watch the first `make comments-now`: `offer_out` counts (`moved`, `waiting_on_him`); the open offers

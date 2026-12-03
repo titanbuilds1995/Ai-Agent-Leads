@@ -914,6 +914,10 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-03 ~3:30pm ET: **Karla's bottom line redone as a DOUBLE LOT** (Rodrigo: "they divide these into 2 lots, and each lot can
+  sell a house of 520k"): new pinned 🏁 on her card, offer $185,000, ceiling $215,000 (2 lots x ~$140k, less $35k demolition, $20k
+  to divide, $15k fee); ~$235,000 if the two lots are already on record. Replaces the $125,000 one below (the connector cannot delete
+  that comment). Split NOT verified (appraiser legal description / zoning). Not built: the engine does not know double lots.
 - 2026-12-03 ~3pm ET: **Karla Guadamuz-Davis (6312 NW 17th Ave) land bottom line pinned by hand** on her card (Needs Me): offer
   $125,000, ceiling $150,000, $215,000 / 63% under the $340,000 ask (lot cleared ~$200k from 17 lot sales, less ~$35k demolition,
   less the $15k fee). Worked from the figures already on the card, lot sales not seen one by one; zoning unchecked. No email drafted:

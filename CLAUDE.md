@@ -908,12 +908,26 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   this lot, no ARV, no repairs, first Comp check line "Run as LAND, not as a flip: <why>". The bottom line's reader is told
   (`valued_as_land`) and the rules-only bottom line uses the land value. Per ask: a later plain "numbers" is flip math again unless
   the listing says demolition. Not built: saving "this one is land" on the house for good, size-matching the lots.
+- **An offer out moves the lead to Warm Leads "Offer out" (Rodrigo, 2026-12-03: "once I send an offer out on a lead I want the
+  property to transfer to my offer out column in my Titan MLS Warm Leads")**: `titan/offer_out.py`, stage `offer_out` in the comments
+  pass (every 5 min) and the approvals round. Two triggers: (1) an offer the engine sent (offer log, status SENT / COUNTERED), once
+  the ball is with the agent (an agent who wrote back after the offer = his move first, the card waits where it is); (2) "Offer
+  sent?" or the 2nd-house field set to **Yes** on a card of the MLS or Warm Leads board (his own-email offers; cards changed since
+  the last look, `Asana.changed_tasks`). The card goes to warm Offer out (gid 1219996806307425), is taken OFF the MLS board, one
+  comment. Once per card (`offer_out_moves`): a card he drags back is not moved again by this step. Never from Skip / warm Closed /
+  completed. A hand-marked card stays in Offer out until the agent writes again (`offer_out.holds` in `lead_board`); then Needs Me
+  on the warm board as before. Off switch: `outreach.asana.warm_leads.offer_out_auto: false`.
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
 - (none)
 
 ## Current status
+- 2026-12-03 ~4pm ET, RESUME HERE: **offer out → Warm Leads "Offer out" built** (Decisions → An offer out moves the lead). 3 tests;
+  suite passes except the same 3 + test_webhook. NOT run live (the cloud has no database / Asana token). Live after the Mac pulls
+  `claude/sharp-ride-2lu0bc`. Watch the first `make comments-now`: `offer_out` counts (`moved`, `waiting_on_him`); the open offers
+  already in the log whose agent has not answered move on that first pass (up to ~11 cards, none from Skip); unverified live:
+  Asana's `GET /tasks?project=&modified_since=` call, and that the engine's offers on a Warm Leads card still send / read as before.
 - 2026-12-03 ~2:30pm ET, RESUME HERE: **land math for a house built** (Decisions → A house can be run as LAND). 1 test; suite
   passes except the same 3 + test_webhook. NOT run on real data. After the Mac pulls `claude/keen-mayer-o8bcqj` Rodrigo comments
   "run it as land" on Karla's card (his 1:42pm comment was already used up by the old code). Watch: how many lot sales come back

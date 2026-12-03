@@ -182,6 +182,7 @@ CREATE TABLE IF NOT EXISTS commercial_card_files (attachment_gid TEXT PRIMARY KE
 CREATE TABLE IF NOT EXISTS commercial_kv (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS card_format (gid TEXT PRIMARY KEY, version TEXT, at TEXT);   -- house cards in the 1031 layout (house_card.refresh_cards)
 CREATE TABLE IF NOT EXISTS offer_marks (offer_id INTEGER PRIMARY KEY, card_gid TEXT, slot INTEGER, at TEXT);   -- offers the engine sent and marked "Offer sent?" = Yes for (titan/card_fields.py)
+CREATE TABLE IF NOT EXISTS offer_out_moves (card_gid TEXT PRIMARY KEY, source TEXT, moved INTEGER, at TEXT, note TEXT);   -- lead cards taken to Warm Leads "Offer out" once an offer went (titan/offer_out.py)
 CREATE TABLE IF NOT EXISTS card_fields (gid TEXT PRIMARY KEY, phone TEXT, address TEXT, at TEXT);   -- Phone / Address custom fields last written on a card (titan/card_fields.py)
 -- Inbox messages the stray-answer sweep already looked at (titan/commercial/strays.py): matched to a thread or not, never fetched twice.
 CREATE TABLE IF NOT EXISTS commercial_stray_seen (gmail_message_id TEXT PRIMARY KEY, thread_id INTEGER, created_at TEXT NOT NULL);

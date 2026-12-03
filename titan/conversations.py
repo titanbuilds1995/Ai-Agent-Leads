@@ -171,7 +171,7 @@ def where_we_stand(conn, agent_id: int, pending_reply: bool = False) -> dict[str
         kind, status = "ANSWER DRAFTED", "Answer drafted · Charles's answer is on this card (NEXT EMAIL, below). Drag this card to Approved to send it."
     else:
         kind, status = "OUR TURN", f"Our turn · Charles owes {first} an answer (it lands on this card next round)."
-    return {"kind": kind, "status": status, "first": first, "cls": cls,
+    return {"kind": kind, "status": status, "first": first, "cls": cls, "last_in_at": last_in["created_at"],
             "last_in": f"{first} ({_when(last_in['created_at'])}): \"{one_line(last_in.get('body') or '', 220)}\"",
             "count": f"{first} wrote {len(real_in)}, we wrote {len(outs)}" + (f", last {_when(outs[-1]['created_at'])}." if outs else "."),
             "drafts": []}
@@ -449,6 +449,10 @@ def lead_board(conn, cfg: Any, asana) -> dict[str, int]:
                 if asana.offer_out(t["gid"]):         # warm board: waiting on the agent with our offer out
                     n["moved"] += 1
                 continue
+            if target == nm:
+                from .offer_out import holds
+                if holds(conn, asana, t["gid"], st.get("last_in_at")):
+                    continue              # he marked "Offer sent?" himself and the agent has not written since: it stays in Offer out
             if target != here:
                 asana.move(t["gid"], target)
                 n["moved"] += 1

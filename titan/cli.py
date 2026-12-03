@@ -737,6 +737,9 @@ def cmd_comments(cfg, args):
     from .follow_up_column import work as follow_up_column
     stage("follow_up_column", lambda: follow_up_column(conn, cfg, asana, c["llm"]))   # 2026-11-24: his Follow Up column (writes; sending stays with the round)
     conn.commit()
+    from .offer_out import work as offer_out
+    stage("offer_out", lambda: offer_out(conn, cfg, asana))   # 2026-12-03: a lead with an offer out goes to Warm Leads "Offer out"
+    conn.commit()
     if cfg.get("commercial.enabled") and cfg.get("commercial.asana.project"):
         from .commercial.card_files import pull_card_files
         from .commercial.card_notes import handle_notes
@@ -800,6 +803,8 @@ def cmd_approvals(cfg, args):
     stage("card_slim", lambda: slim_cards(conn, cfg, asana))
     from .card_fields import sync as card_fields
     stage("card_fields", lambda: card_fields(conn, cfg, asana, limit=int(cfg.get("outreach.asana.card_fields_per_round", 300))))   # 2026-11-19: Phone + Address fields on every card
+    from .offer_out import work as offer_out
+    stage("offer_out", lambda: offer_out(conn, cfg, asana))   # 2026-12-03: after card_fields, so the engine's own offers are logged and marked
     stage("house_card_format", lambda: refresh_house_cards(conn, cfg, asana, limit=int(cfg.get("outreach.asana.house_cards_per_round", 400))))   # 2026-11-12: older house cards in the 1031 layout, once each, all in one round (Rodrigo: do the older cards too)
     if c["llm"] is not None and getattr(c["llm"], "available", False):   # Rodrigo, 2026-10-27: waiting cards that still ask how much
         from .approvals import rewrite_pending                             # work a photographed listing needs get rewritten, 15 a tick

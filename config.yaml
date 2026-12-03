@@ -221,6 +221,10 @@ outreach:
       needs_revision: "1219997049297604"
       waiting: "1219996909805061"     # Waiting on the agent
       offer_out: "1219996806307425"
+      # Rodrigo, 2026-12-03: "once I send an offer out on a lead I want the property to transfer to my offer out column". A lead
+      # card with an offer out (the engine's, or "Offer sent?" = Yes on the card) leaves the MLS board for this column, once per card
+      # (titan/offer_out.py). false = cards stay where they are.
+      offer_out_auto: true
       closed: "1219997042127935"
     per_tick: 5                     # emails per 20-minute round (Rodrigo, 2026-11-02: approved cards sat too long at 2)
     send_window: {start: "08:00", end: "18:00", timezone: "America/New_York", days: [0, 1, 2, 3, 4, 5, 6]}

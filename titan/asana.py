@@ -111,6 +111,23 @@ class Asana:
                 return out
             params["offset"] = nxt
 
+    def changed_tasks(self, project: str, since: str) -> list[dict[str, Any]]:
+        """Open cards on the board changed since `since` (ISO), with their custom field values and columns (paged)."""
+        out: list[dict[str, Any]] = []
+        params: dict[str, Any] = {"project": project, "modified_since": since, "completed_since": "now", "limit": 100,
+                                  "opt_fields": "name,completed,custom_fields.name,custom_fields.enum_value.name,"
+                                                "memberships.section.gid,memberships.project.gid"}
+        while True:
+            r = self.s.request("GET", f"{API}/tasks", params=params, timeout=60)
+            if r.status_code >= 400:
+                raise AsanaError(f"GET /tasks?project={project}: HTTP {r.status_code} {r.text[:300]}")
+            body = r.json() or {}
+            out += body.get("data") or []
+            nxt = (body.get("next_page") or {}).get("offset")
+            if not nxt:
+                return out
+            params["offset"] = nxt
+
     def stories(self, task: str) -> list[dict[str, Any]]:
         """A card's full history: comments, Asana's own "moved this task from X to Y" stories (section_changed) and field
         changes (enum_custom_field_changed: which field, the new value)."""

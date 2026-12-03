@@ -484,3 +484,10 @@ def test_a_house_is_run_as_land_when_he_asks_or_the_listing_says_it_comes_down(l
     # the listing itself says so: land math without being asked
     loaded.execute("UPDATE properties SET remarks='City requires demolition of the structure. Sold as is.' WHERE id=?", (pid,))
     assert comps_report.build(loaded, cfg, pid, sales, asked="numbers")["as_land"] == "the listing says the house has to come down"
+
+
+def test_run_it_as_land_is_a_numbers_ask():
+    """2026-12-03: "run it as land" was read as an email rewrite by the keyword backup."""
+    for s in ["run it as land", "Run this as a lot", "show me lot sales", "value it as vacant land"]:
+        assert "numbers" in classify([s]), s
+    assert "numbers" not in classify(["ask her if the land is cleared"])

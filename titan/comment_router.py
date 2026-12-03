@@ -28,7 +28,9 @@ NUMBERS_RE = re.compile(
     r"new construction|new build|run (?:the )?numbers|numbers (?:look|on)|what the numbers|cash ?flow|cash cow|subfloor|"
     r"(?:good|an?) offer (?:number|for)|offer or a range|where we (?:would |need to )?(?:need to )?be|how (?:far|close) off|\bexit\b|"
     # Zaira Zavala, 2026-11-19: "I need a final analysis … a clear conclusion on the price we need to be at" got another long read, no bottom line
-    r"final analysis|bottom line|clear conclusion|conclusion on the price|(?:price|number) we (?:need|should|have) to be|what (?:price|number) (?:do|should) we", re.I)
+    r"final analysis|bottom line|clear conclusion|conclusion on the price|(?:price|number) we (?:need|should|have) to be|what (?:price|number) (?:do|should) we|"
+    # 2026-12-03 (Karla Guadamuz-Davis): "run it as land" went to the email rewriter; a land ask is a numbers ask (land math)
+    r"\bas (?:if (?:it|this) (?:were|was|is) )?(?:a |an |vacant |empty )*(?:land|lot)\b|\b(?:land|lot) sales?\b", re.I)
 # Rodrigo, 2026-11-23 (Juan Mora, Devon Mclean): the rules-only bottom line says "Comment 'numbers' again", he did, and the bare
 # word went to the email rewriter (no bottom line, no offer). A comment that is only "numbers" (again / please / the …) is a numbers ask.
 BARE_NUMBERS_RE = re.compile(r"^\W*(?:(?:the|run|give me|show me|full|new|need|redo|re-?run)\s+)*(?:the\s+)?numbers?"

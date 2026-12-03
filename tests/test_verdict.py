@@ -276,3 +276,17 @@ def test_offer_on_an_unsent_card_is_never_rewritten_from_a_note():
     out = approvals.route_comment(None, Cfg(), asana, {"gid": "g1"}, "NR", card, note, n, "NR", {}, llm=Reader())
     assert out is True and n.get("offer_kept") == 1
     assert "unchanged" in asana.comments[0] and asana.moves == ["NM"]
+
+
+def test_voice_note_offer_with_bare_price():
+    """Montgomery Linton, 2026-11-30: a voice note with "worth 430000" and "we don't have any agent representing us" was not
+    read as an offer ask, so no offer was drafted and the card sat in Needs Revision."""
+    from titan.verdict import asked_price
+    note = ("Hey let's draft an offer for this property and let Montgomery know for an investor like ourselves this property is "
+            "worth 430000 um and so that's what our offer would be we don't have any agent representing us and we could cover "
+            "closing costs let me know what seller thinks")
+    assert asked_price([note]) == 430000
+    assert asked_price([note, note]) == 430000
+    assert asked_price(["offer 290k but don't send it yet"]) is None
+    assert asked_price(["don't offer 290k"]) is None
+    assert asked_price(["offer on the house, call (954) 830-2930"]) is None

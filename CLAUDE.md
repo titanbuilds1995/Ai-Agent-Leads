@@ -896,6 +896,12 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-03 ~10:45am ET, RESUME HERE: **Montgomery Linton (4639 Franwood Dr) sat in Needs Revision since Nov 30.** His voice note
+  asked for an offer at "430000" (no $ / k) and said "we don't have any agent representing us": the bare number was not read as a
+  price and "don't" read as "not yet", so `verdict.asked_price` said no offer; he got numbers + a bottom line, the holding answer
+  stayed, the card parked. Fixed (bare 6-7 digit prices count; "don't" only blocks when it is about sending); 1 test, suite passes
+  except the same 3 + test_webhook. By hand: commented "Offer 430k. No buyer's agent commission, we pay all closing costs. …" on his
+  card (as Rodrigo) so the Mac drafts the offer as NEXT EMAIL in Needs Me; he drags it to Approved. Mac pulls `claude/zealous-bohr-apxxxi`.
 - 2026-12-03 ~7:30am ET: morning check. Report on time (none on Dec 2). **0 emails sent Dec 2** although 11 first emails sat in
   Approved all day: the approvals round did not run in the daytime (the Mac ran at night: replies at 12:46am, run-daily at 5:34am).
   Those 11 were dragged by **Baby Carvajal** (new Asana user, 1216634461743985); the engine counts them as Rodrigo's go-ahead and his

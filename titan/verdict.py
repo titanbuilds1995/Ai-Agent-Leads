@@ -771,11 +771,14 @@ def after_numbers(conn, cfg: Any, asana, llm, gid: str, card: dict[str, Any], sn
 
 # ---------- "offer 290k": his number, same card ----------
 
-PRICE_RE = re.compile(r"\$\s?(\d{2,3},\d{3}|\d{5,7})\b|\$?\s?\b(\d{2,3}(?:\.\d+)?)\s?k\b|\b(\d{2,3},\d{3})\b", re.I)
+# a voice note writes the price bare ("worth 430000"): six or seven digits with no $ / k count too (Montgomery Linton, 2026-11-30)
+PRICE_RE = re.compile(r"\$\s?(\d{2,3},\d{3}|\d{5,7})\b|\$?\s?\b(\d{2,3}(?:\.\d+)?)\s?k\b|(?<![\d\-(])\b(\d{2,3},\d{3}|\d{6,7})\b(?![\-)]\d)", re.I)
 OFFER_WORD_RE = re.compile(r"\boffer\b|\bmake it\b|\bgo with\b|\bdraft\b", re.I)
 RUN_NUMBERS_RE = re.compile(r"\brun (?:the |some )?numbers|\bnumbers on\b|debt service|cash ?flow|monthly payment|\bmortgage\b|"
                             r"conventional loan|\bhow much (?:money|would|do|will)|\bwhere would (?:we|i|my)\b", re.I)
-NOT_YET_RE = re.compile(r"\?|\b(?:first|until|unless|wait|hold off|don'?t|do not|not yet|what would|should we)\b", re.I)
+# "don't" only when it is about sending: "we don't have any agent representing us" is a term of the offer, not a "not yet"
+NOT_YET_RE = re.compile(r"\?|\b(?:first|until|unless|wait|hold off|not yet|what would|should we)\b|"
+                        r"\b(?:don'?t|do not)\s+(?:\w+\s+){0,2}?(?:send|offer|draft|email|write|make|do|reach|go|put|say)\b", re.I)
 
 
 def asked_price(feedback: list[str]) -> int | None:

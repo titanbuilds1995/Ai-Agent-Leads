@@ -896,6 +896,12 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-03 ~8:50am ET, RESUME HERE: checked the 19 comps asks. The Mac ran them at 8:00am ET on the OLD code (it has not pulled
+  `claude/busy-einstein-isxdao`, so no new picture / anchor lines yet). 12 houses got NUMBERS + 🏁: 4 full (5328 SW 18th St, 3034 NW
+  33rd St, 7520 SW 6th Ct, 911 NW 12th Ave), **8 rules-only ("Claude was not reachable" from 8:02am: check `make doctor`)**. 5 cards
+  went to Skip at 5:34am by the rule check (4 townhouses, 1 55+); Moises Ramos and Fadel Brieva kept their card (one townhouse each)
+  but the OTHER house got no numbers. Belinda Murphy's rules-only $306k is far under his own 450–480k view: ignore it. Next on the
+  Mac: pull, `make doctor`, he comments "numbers" again on the 8 rules-only cards + the 2 two-house cards.
 - 2026-12-03 ~2am ET, RESUME HERE: **comps picture redone to the layout Rodrigo showed** (two screenshots of his other comps report:
   "something like this"; this answers the open question in the entry below). `titan/comps_card.py`: three tiles (our offer + walk away +
   what an investor pays · resale / worth as it sits + investor ratio · the anchor sale), legend, one bar per sale high to low (anchor

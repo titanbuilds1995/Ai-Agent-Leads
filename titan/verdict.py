@@ -172,7 +172,7 @@ def market_test(s: dict[str, Any], cfg: Any) -> list[str]:
     elif lp and ours is not None and ours >= lp * 0.97:
         out.append(f"Our math says we can pay the asking price ({money(ours)} against {money(lp)}). That is rare on a listed house: "
                    "check the comps before believing it.")
-    priced = [c for c in s.get("comps") or [] if c.get("ppsf")]
+    priced = [] if n.get("land") else [c for c in s.get("comps") or [] if c.get("ppsf")]      # lot sales: $ per lot sf, not a house's $/sf
     if len(priced) >= 3:
         lo, hi = min(c["ppsf"] for c in priced), max(c["ppsf"] for c in priced)
         if hi >= 1.6 * lo:
@@ -268,6 +268,8 @@ def _facts(s: dict[str, Any], feedback: list[str], analysis: str, photos: dict[s
     p, n = s["p"], s["numbers"]
     return {
         "rodrigo_says": feedback, "rodrigo_notes_on_this_lead": notes,
+        "valued_as_land": (f"YES: {s['as_land']}. The comps are LOT sales and every number is land value, not a resale after rehab. "
+                           "Judge it as a lot (what a builder pays), never as a flip.") if s.get("as_land") else None,
         "house": {k: p.get(k) for k in ("street", "city", "zip", "county", "property_type", "units", "beds", "baths", "sqft", "lot_sqft",
                                         "year_built", "list_price", "original_list_price", "price_cuts", "days_on_market", "photos_count")}
                  | {"listing_remarks": (p.get("remarks") or "")[:2500]},

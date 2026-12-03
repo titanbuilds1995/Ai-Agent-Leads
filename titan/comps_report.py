@@ -132,6 +132,27 @@ def rent_from(texts: list[str]) -> int | None:
     return best or None
 
 
+# Rodrigo, 2026-12-03 (Karla Guadamuz-Davis, 6312 NW 17th Ave: "run comps as if it were land ... it gave me a flip comp"): his
+# ask, or a listing that says the house has to come down, makes the whole snapshot land math: lot sales in the table, value per lot sf.
+LAND_ASK_RE = re.compile(r"\bas (?:if (?:it|this) (?:were|was|where|is) )?(?:a |an |vacant |empty )*(?:land|lot)\b|\b(?:land|lot) (?:sales?|comps?|value|"
+                         r"prices?)\b|\b(?:land|lots?) (?:is|are) (?:selling|going)|\bfor (?:the )?land\b|\bvacant (?:land|lots?)\b|\btear ?down\b|"
+                         r"\bcomps? (?:for|on|of) (?:the )?(?:land|lots?)\b", re.I)
+LAND_REMARKS_RE = re.compile(r"\brequir\w+ (?:the |a |its )?demoli\w+|\bdemoli\w+ (?:is |are |will be )?(?:requir\w+|order\w*|mandat\w+)|"
+                             r"\b(?:must|has to|have to|needs? to|will need to) be (?:demolished|torn down)|\bdemolition order|\btear ?down\b|"
+                             r"\bsold (?:for|as) (?:the )?land\b|\bland value only\b|\bvalue is in the land\b|\bunsafe structure\b", re.I)
+
+
+def as_land(p: dict[str, Any], asked: str) -> str:
+    """Why a house is valued as a lot ('' = it is not): he asked for land sales, or the listing says it has to come down."""
+    if (p.get("property_type") or "") == "land":
+        return ""
+    if LAND_ASK_RE.search(asked or "") and not re.search(r"\b(?:arv|flip|resale|after repairs?|fixed up)\b", asked or "", re.I):
+        return "you asked for land sales"          # "the ARV and the land value" wants both: flip math + the land section
+    if LAND_REMARKS_RE.search(p.get("remarks") or ""):
+        return "the listing says the house has to come down"
+    return ""
+
+
 def build(conn, cfg: Any, property_id: int, comps_fn: Callable[[dict[str, Any]], list[dict[str, Any]]] | None,
           asked: str = "", outreach_id: int | None = None, rent_from_comment: bool = True) -> dict[str, Any]:
     """Everything the snapshot shows, as data (rendered by to_html / to_comment / to_text)."""
@@ -151,6 +172,9 @@ def build(conn, cfg: Any, property_id: int, comps_fn: Callable[[dict[str, Any]],
         candidates = [{**c, "property_type": p.get("property_type")} for c in json.loads(v["comps"] or "[]")]
         source = f"the comps the engine stored on {str(v.get('valued_at') or '')[:10]} (no fresh pull on this machine)"
         period = f"last {cfg.get('valuation.comp_months', 6)} months, stored"
+    why_land = as_land(p, asked)
+    if why_land:
+        p = {**p, "property_type": "land", "units": None}
     land = p.get("property_type") == "land"
     from . import comps_engine as ce
     from .valuation import review_exclusions
@@ -158,8 +182,8 @@ def build(conn, cfg: Any, property_id: int, comps_fn: Callable[[dict[str, Any]],
     sel = select_for(p, candidates, cfg, exclude=review_exclusions(conn, property_id))
     comps, area = sel["comps"], sel["area"]
     for c in comps:
-        c["ppsf"] = _ppsf(c)
-        c["condition"] = condition_of(c.get("remarks"))
+        c["ppsf"] = (c["sold_price"] / c["lot_sqft"] if c.get("sold_price") and c.get("lot_sqft") else None) if land else _ppsf(c)
+        c["condition"] = "lot" if land else condition_of(c.get("remarks"))
         if c.get("distance_mi") is None and p.get("lat") and c.get("lat"):
             c["distance_mi"] = round(haversine_miles(p["lat"], p["lng"], c["lat"], c["lng"]), 2)
     priced = [c for c in comps if c.get("ppsf")]
@@ -171,7 +195,8 @@ def build(conn, cfg: Any, property_id: int, comps_fn: Callable[[dict[str, Any]],
     est = ce.arv(p, comps, sel["params"])
     arv, arv_basis, arv_low = est["arv"], est["basis"], est.get("arv_low")
     g = ce.grade(p, sel)
-    comp_check = [ce.grade_line(g)]
+    comp_check = ([f"Run as LAND, not as a flip: {why_land}. The sales below are lot sales; the number is what the lot is worth."]
+                  if why_land else []) + [ce.grade_line(g)]
     if sel["product"]:
         comp_check.append(f"Product: {sel['product']}; only {sel['product']} sales count.")
     if sel["dropped"]:
@@ -216,7 +241,9 @@ def build(conn, cfg: Any, property_id: int, comps_fn: Callable[[dict[str, Any]],
                        cap_at_ours=round(noi / numbers["ours"] * 100, 1) if numbers.get("ours") else None)
     extra = (_land_and_new(p, candidates, cfg)
              if re.search(r"\b(?:land|lots?|new construction|new builds?|tear ?down|develop\w*)\b", asked, re.I) and not land else [])
-    active = _live_competition(conn, p)
+    if why_land:
+        extra = [r for r in _land_and_new(p, candidates, cfg) if r[0].startswith("New builds")]
+    active = _live_competition(conn, {**p, "sqft": 0} if land else p)
     still_open = ["Comps are not checked on the county site; condition is read from listing remarks only, interiors unseen."]
     if not land and priced and not reno:
         still_open.append("None of the sales say renovated in the remarks, so the ARV may be low; check the top sales on the MLS.")
@@ -234,7 +261,7 @@ def build(conn, cfg: Any, property_id: int, comps_fn: Callable[[dict[str, Any]],
                           "this leans conservative.")
     return {"p": p, "agent": agent, "asked": asked.strip(), "comps": comps, "area": area, "source": source, "period": period, "numbers": numbers,
             "screen": screen, "extra": extra, "active": active, "still_open": still_open, "messages": msgs,
-            "averages": _averages(priced, reno), "date": today_et(), "outreach_id": outreach_id,
+            "averages": _averages(priced, reno, land), "as_land": why_land, "date": today_et(), "outreach_id": outreach_id,
             "comp_check": comp_check, "grade": g["grade"], "dropped": sel["dropped"]}
 
 
@@ -260,9 +287,14 @@ def _has_threads(conn) -> bool:
     return bool(conn.execute("SELECT 1 FROM sqlite_master WHERE name='threads'").fetchone())
 
 
-def _averages(priced: list[dict[str, Any]], reno: list[dict[str, Any]]) -> list[tuple[str, str]]:
+def _averages(priced: list[dict[str, Any]], reno: list[dict[str, Any]], land: bool = False) -> list[tuple[str, str]]:
     if not priced:
         return []
+    if land:
+        return [("Lot sales used", str(len(priced))),
+                ("Median price", money(median(c["sold_price"] for c in priced))),
+                ("Median $ per lot sf", f"${median(c['ppsf'] for c in priced):,.0f}"),
+                ("Range $ per lot sf", f"${min(c['ppsf'] for c in priced):,.0f} to ${max(c['ppsf'] for c in priced):,.0f}")]
     rows = [("Sales used", str(len(priced))),
             ("Median price", money(median(c["sold_price"] for c in priced))),
             ("Average price", money(mean(c["sold_price"] for c in priced))),
@@ -325,7 +357,8 @@ def comp_rows(s: dict[str, Any]) -> list[list[str]]:
     rows = []
     for c in s["comps"]:
         feat = " ".join(x for x, ok in (("pool", c.get("pool")), ("water", c.get("water"))) if ok) or "-"
-        rows.append([c.get("address") or "?", str(c.get("sold_date") or "")[:10], money(c["sold_price"]), f"{c['sqft']:,}" if c.get("sqft") else "?",
+        size = c.get("lot_sqft") if s["numbers"].get("land") else c.get("sqft")
+        rows.append([c.get("address") or "?", str(c.get("sold_date") or "")[:10], money(c["sold_price"]), f"{size:,}" if size else "?",
                      f"${c['ppsf']:,.0f}" if c.get("ppsf") else "?", feat, c.get("condition") or "?",
                      f"{c['distance_mi']} mi" if c.get("distance_mi") is not None else "-", c.get("mls") or "-"])
     return rows
@@ -354,7 +387,7 @@ def headline(s: dict[str, Any]) -> str:
         return "Not enough sales to set a number: see Still open."
     gap = f", {money(n['gap'])} ({n['gap_pct']}%) under the ask" if n.get("gap") and n["gap"] > 0 else (", at or above the ask" if n.get("gap") is not None else "")
     what = "Land value" if n.get("land") else "Resale after rehab (ARV)"
-    out = f"Flip math: we need to be about {money(n['ours'])}{gap}. {what} {money(n['arv'])}; an investor pays about {money(n['flipper'])}."
+    out = f"{'Land math' if n.get('land') else 'Flip math'}: we need to be about {money(n['ours'])}{gap}. {what} {money(n['arv'])}; an investor pays about {money(n['flipper'])}."
     if n.get("cap_prices"):
         c, v = n["cap_prices"][-1]
         out += f" Cash-flow math: at {cap_label(c)} it's worth about {money(v)}"
@@ -470,6 +503,8 @@ def text_table(s: dict[str, Any]) -> str:
     """His comps rule's one table: address, date, price, sf, $/sf, pool/water, condition, distance, MLS."""
     rows = [[r[0][:24], r[1], r[2], r[3], r[4], r[5], r[6][:10], r[7], r[8]] for r in comp_rows(s)]
     head = ["Address", "Sold", "Price", "sf", "$/sf", "Pool/Wtr", "Cond", "Dist", "MLS"]
+    if s["numbers"].get("land"):
+        head[3], head[4] = "Lot sf", "$/lot sf"
     if not rows:
         return "No comparable sales found."
     w = [max(len(str(x[i])) for x in rows + [head]) for i in range(len(head))]

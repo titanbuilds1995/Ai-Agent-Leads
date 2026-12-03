@@ -899,12 +899,26 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   a card marked Yes that day whose house is not in the offer log is an offer ("Offer sent (you marked the card)", no price), counts
   in "offers sent" and toward the 25 as an agent emailed (`end_of_day.field_offers`); Yes then back to No = nothing. Not built: these
   hand-marked offers on the live board page, in the offer log / scoreboard (no price is known), the 1031 boards.
+- **A house can be run as LAND (Rodrigo, 2026-12-03, Karla Guadamuz-Davis / 6312 NW 17th Ave: "I asked the machine to run comps as
+  if it were land … it gave me a flip comp")**: his comment was read (it added one "Land and new construction" line), but the snapshot
+  only knew flip math for a house and the bottom line never looked at land. Now `comps_report.as_land`: when he asks for land sales
+  ("as if it were land", "land sales", "what land is selling for", "tear down"; NOT when he also asks for the ARV: then both are
+  shown as before) or the listing says the house must come down (`LAND_REMARKS_RE`: requires demolition, tear down, sold for land),
+  the WHOLE snapshot is land math: the table is the lot sales (lot sf, $ per lot sf), "Land math: …", value = median $ per lot sf x
+  this lot, no ARV, no repairs, first Comp check line "Run as LAND, not as a flip: <why>". The bottom line's reader is told
+  (`valued_as_land`) and the rules-only bottom line uses the land value. Per ask: a later plain "numbers" is flip math again unless
+  the listing says demolition. Not built: saving "this one is land" on the house for good, size-matching the lots.
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
 - (none)
 
 ## Current status
+- 2026-12-03 ~2:30pm ET, RESUME HERE: **land math for a house built** (Decisions → A house can be run as LAND). 1 test; suite
+  passes except the same 3 + test_webhook. NOT run on real data. After the Mac pulls `claude/keen-mayer-o8bcqj` Rodrigo comments
+  "run it as land" on Karla's card (his 1:42pm comment was already used up by the old code). Watch: how many lot sales come back
+  and whether they are real lots (17 within 1.5 mi, median $160k, $34 per lot sf in today's run); both of today's bottom lines on her
+  card were rules-only ("Claude was not reachable", 8am and 1:46pm ET), so check the next one is Claude's.
 - 2026-12-03 ~1:45pm ET (Mac), RESUME HERE: **Claude on the plan works from the background jobs.** Cause of "Not logged in": cron
   sets LOGNAME but not USER, and the Claude CLI (2.1.335) then cannot read the Mac's own login. `llm.py` now sets USER / LOGNAME for
   its `claude -p` calls (`cron_claude_check` too); one engine call in a cron-like environment answered through `mac_login`. The

@@ -454,3 +454,33 @@ def test_bare_numbers_is_a_numbers_ask():
     for s in ["numbers", "Numbers.", "numbers again", "the numbers please"]:
         assert "numbers" in cr.classify([s]), s
     assert "numbers" not in cr.classify(["dont mention numbers"])
+
+
+KARLA = "We need to run comps on this property, but the comps need to show us what land is selling for in the area, we need to see the land sales."
+
+
+def test_a_house_is_run_as_land_when_he_asks_or_the_listing_says_it_comes_down(loaded, cfg, tmp_path):
+    """Rodrigo, 2026-12-03 (Karla Guadamuz-Davis, 6312 NW 17th Ave): he asked for land sales and got the flip snapshot again with
+    one land line in the middle. The whole snapshot is land math: lot sales in the table, value per lot sf, no ARV, no repairs."""
+    from titan import verdict
+    cfg.root = tmp_path
+    pid = _pid(loaded)
+    loaded.execute("UPDATE properties SET lot_sqft=7405, remarks='Old block house, cash only.' WHERE id=?", (pid,))
+
+    def sales(p):
+        lots = [{"address": f"{i} Lot Rd", "sold_price": 140000 + i * 10000, "lot_sqft": 5000, "property_type": "land",
+                 "lat": p.get("lat"), "lng": p.get("lng"), "sold_date": "2026-05-01"} for i in range(6)]
+        return _fake_comps({**p, "property_type": "single_family"}) + lots
+    flip = comps_report.build(loaded, cfg, pid, sales, asked="run the numbers")
+    assert not flip["numbers"]["land"] and not flip["as_land"] and "Flip math" in comps_report.headline(flip)
+    s = comps_report.build(loaded, cfg, pid, sales, asked=KARLA)
+    n, text = s["numbers"], comps_report.to_text(s)
+    assert n["land"] and n["repairs"] == 0 and "lot sf" in n["arv_basis"] and n["arv"] == round(33 * 7405, -3)
+    assert all(c["property_type"] == "land" for c in s["comps"]) and len(s["comps"]) == 6
+    assert comps_report.headline(s).startswith("Land math") and "Lot sf" in text and "Test St" not in text
+    assert "Run as LAND, not as a flip: you asked for land sales" in text and "Resale after rehab" not in text
+    assert not any("square foot" in f for f in verdict.market_test(s, cfg))
+    assert "LOT sales" in verdict._facts(s, [KARLA], "", None, [], [])["valued_as_land"]
+    # the listing itself says so: land math without being asked
+    loaded.execute("UPDATE properties SET remarks='City requires demolition of the structure. Sold as is.' WHERE id=?", (pid,))
+    assert comps_report.build(loaded, cfg, pid, sales, asked="numbers")["as_land"] == "the listing says the house has to come down"

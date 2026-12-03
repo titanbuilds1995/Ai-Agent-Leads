@@ -914,6 +914,10 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-03 ~3pm ET: **Karla Guadamuz-Davis (6312 NW 17th Ave) land bottom line pinned by hand** on her card (Needs Me): offer
+  $125,000, ceiling $150,000, $215,000 / 63% under the $340,000 ask (lot cleared ~$200k from 17 lot sales, less ~$35k demolition,
+  less the $15k fee). Worked from the figures already on the card, lot sales not seen one by one; zoning unchecked. No email drafted:
+  he comments "offer 125k" (or his number). The Mac reads the pinned 🏁 into the card's numbers on its next round.
 - 2026-12-03 ~2:30pm ET, RESUME HERE: **land math for a house built** (Decisions → A house can be run as LAND). 1 test; suite
   passes except the same 3 + test_webhook. NOT run on real data. After the Mac pulls `claude/keen-mayer-o8bcqj` Rodrigo comments
   "run it as land" on Karla's card (his 1:42pm comment was already used up by the old code). Watch: how many lot sales come back

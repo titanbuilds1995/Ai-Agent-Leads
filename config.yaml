@@ -122,9 +122,10 @@ scoring:
   claude_code_model: "sonnet"
   claude_code_batch_size: 20       # listings per `claude -p` call (fewer calls = less plan usage)
   allow_paid_api: false            # true = fall back to the paid API when the Claude Code CLI is missing
-  communication_provider: "api"    # Rodrigo, 2026-10-27: card rewrites, answers, reply drafts, first emails and reply reading run on
-                                   # the paid API all the time (pennies per card), never on the Mac's Claude login. Scoring stays on the plan.
-  paid_fallback_when_login_fails: true    # and if communication_provider is ever set back to claude_code: paid API when BOTH logins are refused
+  communication_provider: "claude_code"   # Rodrigo, 2026-12-03: API credit is empty, save money: card rewrites, answers, reply drafts,
+                                   # first emails, second reads and bottom lines run on the Mac's Claude Code plan (`claude -p`).
+                                   # "api" = paid API all the time (his 2026-10-27 setting, when the Mac's login kept breaking).
+  paid_fallback_when_login_fails: false   # true = paid API when BOTH Claude logins on the Mac are refused (off 2026-12-03: no credit, save money)
   model: "claude-sonnet-5-5"       # only used by provider: api
   max_claude_calls_per_run: 1500   # cost cap (~$0.005 each); target lanes first, the rest catch up on later runs
   effort: "low"

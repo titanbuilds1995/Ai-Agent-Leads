@@ -103,7 +103,16 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - **Sender mailbox = Charles@titanrealtyinvestments.com** (`GMAIL_SENDER`). Signature is exactly `operator.signature_lines`:
   Charles Grant / Junior Acquisitions Agent / Titan Realty Investments / Office Line: +1 (561) 405 7379. **No opt-out footer**
   (Rodrigo, 2026-10-24: it reads as marketing). "Remove me"/stop replies are still caught and honored (do-not-contact).
-- **Communication runs on the paid API (Rodrigo, 2026-10-27: "let's have it run on the API, that's not a problem")**:
+- **Communication runs on the Claude Code PLAN, not the paid API (Rodrigo, 2026-12-03: "those credits are empty and I want to save
+  some money")**: `scoring.communication_provider: claude_code`, `paid_fallback_when_login_fails: false`. Card rewrites, comment
+  reading, answers, first emails, second reads, bottom lines, offer drafts, 1031 reads all go through `claude -p` on the Mac (his
+  subscription, no API spend), same as scoring. A cloud session cannot be the engine's Claude (no database, the engine runs on the Mac
+  every 5 minutes). Scoring's five-failures switch-off does not reach the writer (`LLM._plan_writer`); a real plan limit stops
+  everything until the next run. **Still API-only, so OFF while there is no credit:** anything that looks at pictures (photo condition
+  check, the bottom line's photo read, screenshots dropped on 1031 cards); they skip and retry. The old weak spot is back: the Mac's
+  Claude login (`make claude-check`; fix with `make claude-login`). To go back: set `communication_provider: "api"`. This supersedes
+  the next paragraph.
+- **(superseded 2026-12-03) Communication runs on the paid API (Rodrigo, 2026-10-27: "let's have it run on the API, that's not a problem")**:
   `scoring.communication_provider: api` → card rewrites, card chat answers, reply drafts, first emails and reply reading go
   straight to the Anthropic API (key in the Mac's .env), never through the Mac's Claude login, which broke again and again
   (token revoked / keychain locked). Pennies per card. Scoring stays on the plan (volume). `paid_fallback_when_login_fails: true`
@@ -896,6 +905,11 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-03 ~midday ET, RESUME HERE: **API credit is empty; communication switched to the Claude Code plan** (Decisions →
+  Communication runs on the Claude Code PLAN). 1 test; suite passes except the same 3 + test_webhook. NOT live until the Mac pulls
+  `claude/keen-mayer-o8bcqj` and `make claude-check` passes (else `make claude-login`). Watch: `logs/cron.log` for "claude_code login
+  … refused" / "Not logged in" from cron, plan-limit warnings (card work now shares the plan with scoring), and slower rounds
+  (`claude -p` takes longer per call than the API). Photo reads stay off until he adds credit or they are moved to the CLI (not built).
 - 2026-12-03 ~7:30am ET: morning check. Report on time (none on Dec 2). **0 emails sent Dec 2** although 11 first emails sat in
   Approved all day: the approvals round did not run in the daytime (the Mac ran at night: replies at 12:46am, run-daily at 5:34am).
   Those 11 were dragged by **Baby Carvajal** (new Asana user, 1216634461743985); the engine counts them as Rodrigo's go-ahead and his

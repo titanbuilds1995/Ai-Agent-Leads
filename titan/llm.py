@@ -94,6 +94,7 @@ class LLM:
         # scoring.provider: rules (or TITAN_LLM=rules) means "no Claude at all". Anything else that later sets provider to
         # "rules" (plan limit, 5 scoring failures in a row, no `claude` CLI) is a SCORING switch-off and never reaches the writer.
         self._off = wanted == "rules"
+        self._plan = self.provider == "claude_code"   # started on the Claude Code plan (see _plan_writer)
         self.limit_hit: str | None = None
         self._client = None
         if self.provider == "claude":
@@ -131,12 +132,17 @@ class LLM:
         """Claude for anything. The communication part (first emails, rewrites, replies, reply reading, card work) runs on the
         paid API (Rodrigo, 2026-10-27), so a scoring switch-off never turns the email writer into templates (Rodrigo,
         2026-11-17). Scoring code asks `scoring_available`."""
-        return self.scoring_available or (not self._off and self._always_api("communication"))
+        return self.scoring_available or (not self._off and self._always_api("communication")) or self._plan_writer("communication")
 
     def available_for(self, purpose: str) -> bool:
         if purpose.startswith("score"):
             return self.scoring_available
-        return self.scoring_available or (not self._off and self._always_api(purpose))
+        return self.scoring_available or (not self._off and self._always_api(purpose)) or self._plan_writer(purpose)
+
+    def _plan_writer(self, purpose: str) -> bool:
+        """Communication on the Claude Code plan (communication_provider: claude_code; Rodrigo, 2026-12-03: API credit empty).
+        Scoring's own switch-off (five failures in a row) never reaches the writer; a real plan limit does."""
+        return self._plan and not self._off and not self.limit_hit and not purpose.startswith("score")
 
     def _claude_code(self, purpose: str, system: str, user: str, schema: dict[str, Any]) -> dict[str, Any] | None:
         """One `claude -p` call on the Claude Code plan. The API key is removed from the child's environment so the plan,
@@ -225,6 +231,8 @@ class LLM:
         """Return a dict matching schema, or None when the API is unavailable/refused (caller falls back to rules)."""
         if not self._off and self._always_api(purpose):      # before the availability check: scoring's switch-off is not ours
             return self._api(purpose, system, user, schema, max_tokens)
+        if self._plan_writer(purpose):
+            return self._claude_code(purpose, system, user, schema)
         if not self.scoring_available:
             return None
         if self.provider == "claude_code":

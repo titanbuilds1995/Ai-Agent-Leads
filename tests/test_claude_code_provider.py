@@ -173,3 +173,21 @@ def test_scoring_switch_off_never_reaches_the_email_writer(cfg, monkeypatch):
     # scoring.provider: rules / TITAN_LLM=rules still means no Claude at all
     off = LLM(cfg, None, provider="rules")
     assert not off.available and off.structured("draft_email", "s", "u", {}) is None
+
+
+def test_communication_on_the_plan_survives_scoring_switch_off(cfg, monkeypatch):
+    """Rodrigo, 2026-12-03: API credit empty, communication runs on the Claude Code plan. Scoring's five-failures switch-off
+    (provider "rules") must not turn the writer into templates; a real plan limit does stop it."""
+    cfg.raw["scoring"]["communication_provider"] = "claude_code"
+    cfg.raw["scoring"]["paid_fallback_when_login_fails"] = False
+
+    def run(cmd, **kw):
+        return Proc(json.dumps({"result": "", "structured_output": {"ok": 1}}))
+    llm = _cc(cfg, monkeypatch, run)
+    llm._api = lambda *a, **k: (_ for _ in ()).throw(AssertionError("paid API must not be called"))
+    llm.provider = "rules"                       # what scoring.py does after five failures
+    assert llm.available and llm.available_for("revise_email") and not llm.scoring_available
+    assert llm.structured("revise_email", "s", "u", {}) == {"ok": 1}
+    assert llm.structured("score_batch", "s", "u", {}) is None
+    llm.limit_hit = "You've hit your weekly limit"
+    assert not llm.available and llm.structured("revise_email", "s", "u", {}) is None

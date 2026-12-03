@@ -905,6 +905,10 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-03 ~midday ET (Mac), RESUME HERE: pulled the plan switch (33e6770, fast-forward; tests pass). **`make claude-check` FAILS:
+  the token in .env is refused (401 OAuth access token is invalid) and the Mac's own Claude login says "Not logged in".** With the paid
+  fallback off and no API credit, every Claude job is down (rewrites, comment reading, answers, second reads, bottom lines, offers,
+  1031 reads; nothing auto-sends) until Rodrigo runs `make claude-login` in Terminal and `make claude-check` passes.
 - 2026-12-03 ~midday ET, RESUME HERE: **API credit is empty; communication switched to the Claude Code plan** (Decisions →
   Communication runs on the Claude Code PLAN). 1 test; suite passes except the same 3 + test_webhook. NOT live until the Mac pulls
   `claude/keen-mayer-o8bcqj` and `make claude-check` passes (else `make claude-login`). Watch: `logs/cron.log` for "claude_code login

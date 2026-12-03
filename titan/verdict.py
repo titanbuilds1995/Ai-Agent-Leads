@@ -366,6 +366,11 @@ def to_comment(s: dict[str, Any], v: dict[str, Any], tail: str = "") -> str:
     if v.get("source") == "rules":
         out.append("\n<em>Rules only: Claude was not reachable, so this is the conservative math (lower half of the sales). "
                    "Comment 'numbers' again later for the full read. No offer email drafted.</em>\n")
+    from .comps_card import ours
+    o = ours(s, v)
+    if o.get("dispo") and o.get("fee"):       # the spread, as in the report he showed (2026-12-03); only when there is one
+        out.append("\n<strong>" + _e(f"An investor pays about {money(o['dispo'])} as it sits. That leaves about {money(o['fee'])} "
+                                      "at our offer.") + "</strong>\n")
     if (v.get("conclusion") or "").strip():
         out.append(f"\n<strong>{_e(v['conclusion'].strip())}</strong>\n")
     if v.get("faults"):
@@ -763,6 +768,8 @@ def after_numbers(conn, cfg: Any, asana, llm, gid: str, card: dict[str, Any], sn
             html = to_comment(s, v, tail)
             fn = getattr(asana, "comment_html", None)
             fn(gid, html) if callable(fn) else asana.comment(gid, re.sub(r"<[^>]+>", "", html))
+            from . import comps_card
+            comps_card.attach(cfg, asana, gid, s, v)        # the picture now shows the bottom line's numbers (replaces the first one)
             done += 1
         except Exception as e:  # noqa: BLE001
             log.exception("bottom line for %s on card %s: %s", p.get("street"), gid, e)

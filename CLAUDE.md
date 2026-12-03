@@ -896,6 +896,15 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-03 ~2am ET, RESUME HERE: **comps picture redone to the layout Rodrigo showed** (two screenshots of his other comps report:
+  "something like this"; this answers the open question in the entry below). `titan/comps_card.py`: three tiles (our offer + walk away +
+  what an investor pays · resale / worth as it sits + investor ratio · the anchor sale), legend, one bar per sale high to low (anchor
+  green, others gray), the asking price as a hollow bar, our numbers in blue; no listing photos any more. Attached after the NUMBERS
+  comment with the engine's screen and REPLACED after the 🏁 bottom line with its numbers (`verdict.after_numbers`). NUMBERS comment:
+  anchor marked "*", the house as the last table row, three lines "The anchor / What investors pay here / What the seller will point to"
+  (`comps_report.story`); the 🏁 comment adds "An investor pays about X … leaves about Y" when there is a spread. Sample:
+  reports/samples/comps_sheet_sample.png (made-up data). 3 tests; suite passes except the same 3 + test_webhook. NOT run live. The 19
+  "Run the numbers" comments from Dec 2 still wait: on the Mac `git pull --no-edit origin claude/busy-einstein-isxdao && make comments-now`.
 - 2026-12-03 ~1am ET, RESUME HERE: **comps picture on the card built** (Rodrigo: "really good comps … with images and everything
   into our Asana"). `titan/comps_card.py`: after every NUMBERS comment (`comment_router.numbers_snapshot`) one PNG per house is attached
   to the card, `comps_<property id>.png`: the house (front photo, asking, size) and each sale the snapshot used (its realtor.com photo,

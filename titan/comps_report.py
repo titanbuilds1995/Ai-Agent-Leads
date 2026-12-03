@@ -235,7 +235,7 @@ def build(conn, cfg: Any, property_id: int, comps_fn: Callable[[dict[str, Any]],
     return {"p": p, "agent": agent, "asked": asked.strip(), "comps": comps, "area": area, "source": source, "period": period, "numbers": numbers,
             "screen": screen, "extra": extra, "active": active, "still_open": still_open, "messages": msgs,
             "averages": _averages(priced, reno), "date": today_et(), "outreach_id": outreach_id,
-            "comp_check": comp_check, "grade": g["grade"], "dropped": sel["dropped"]}
+            "comp_check": comp_check, "grade": g["grade"], "dropped": sel["dropped"], "drivers": est.get("drivers") or []}
 
 
 def latest_review(conn, property_id: int) -> dict[str, Any] | None:
@@ -451,6 +451,9 @@ def to_comment(s: dict[str, Any], tail: str | None = None) -> str:
     head = _e(headline(s)).replace(" Cash-flow math:", "</strong>\n<strong>Cash-flow math:")     # two lines on his phone
     lines = [f"<body>🤖 <strong>NUMBERS · {_e(p['street'])}, {_e(p['city'])}</strong>\n<strong>{head}</strong>\n"]
     lines.append("<strong>The comps</strong> (" + _e(f"{len(s['comps'])} sales, {s['area']}, {s['period']}") + ")\n<pre>" + _e(text_table(s)) + "</pre>\n")
+    st = story(s)
+    if st:
+        lines.append("<ul>" + "".join(f"<li><strong>{_e(k)}:</strong> {_e(v)}</li>" for k, v in st) + "</ul>\n")
     if s["averages"]:
         lines.append("<ul>" + "".join(f"<li>{_e(k)}: {_e(v)}</li>" for k, v in s["averages"]) + "</ul>\n")
     lines.append("<strong>The numbers</strong>\n<ul>" + "".join(f"<li>{_e(k)}: {_e(v)}</li>" for k, v in number_rows(s)) + "</ul>\n")
@@ -467,14 +470,57 @@ def to_comment(s: dict[str, Any], tail: str | None = None) -> str:
 
 
 def text_table(s: dict[str, Any]) -> str:
-    """His comps rule's one table: address, date, price, sf, $/sf, pool/water, condition, distance, MLS."""
-    rows = [[r[0][:24], r[1], r[2], r[3], r[4], r[5], r[6][:10], r[7], r[8]] for r in comp_rows(s)]
+    """His comps rule's one table: address, date, price, sf, $/sf, pool/water, condition, distance, MLS. The anchor sale is
+    marked, and the house itself is the last row (listed, not sold), as in the report he showed on 2026-12-03."""
+    from .comps_card import anchor, _same
+    a = anchor(s)
+    rows = []
+    for c, r in zip(s["comps"], comp_rows(s)):
+        mark = "* " if a is not None and _same(a, c) else ""
+        rows.append([(mark + r[0])[:26], r[1], r[2], r[3], r[4], r[5], r[6][:10], r[7], r[8]])
     head = ["Address", "Sold", "Price", "sf", "$/sf", "Pool/Wtr", "Cond", "Dist", "MLS"]
     if not rows:
         return "No comparable sales found."
+    p = s["p"]
+    if p.get("list_price"):
+        sf = p.get("sqft")
+        rows.append(["THIS HOUSE, not sold", "asking", money(p["list_price"]), f"{int(sf):,}" if sf else "?",
+                     f"${p['list_price'] / sf:,.0f}" if sf else "?", "", "", "", ""])
     w = [max(len(str(x[i])) for x in rows + [head]) for i in range(len(head))]
     fmt = lambda r: "  ".join(str(c).ljust(w[i]) for i, c in enumerate(r)).rstrip()  # noqa: E731
-    return "\n".join([fmt(head)] + [fmt(r) for r in rows])
+    return "\n".join([fmt(head)] + [fmt(r) for r in rows]) + ("\n* = the anchor sale" if a is not None else "")
+
+
+def story(s: dict[str, Any]) -> list[tuple[str, str]]:
+    """The three things he reads after the table (Rodrigo, 2026-12-03): the anchor, what investors pay here, what the seller
+    will point to. Only what the data on file says; a line with nothing behind it is left out."""
+    from .comps_card import anchor, street
+    p, n, out = s["p"], s["numbers"], []
+    a = anchor(s)
+    if a:
+        bits = [f"{street(a.get('address'), 40)} sold for {money(a['sold_price'])} on {str(a.get('sold_date') or '?')[:10]}"]
+        if a.get("sqft"):
+            bits.append(f"{a['sqft']:,} sf" + (f" against our {int(p['sqft']):,}" if p.get("sqft") else ""))
+        bits.append({"renovated": "the listing said renovated", "as-is": "sold as-is"}.get(a.get("condition") or "", "condition not stated"))
+        if a.get("distance_mi") is not None:
+            bits.append(f"{a['distance_mi']} mi away")
+        tail = f" It is the sale most like this house behind the resale number of {money(n['arv'])}." if n.get("arv") and not n.get("land") else ""
+        out.append(("The anchor", ", ".join(bits) + "." + tail))
+    if n.get("ratio") and n.get("flipper") is not None:
+        src = (n.get("ratio_source") or "").strip()
+        cnt = f", {n['ratio_n']} deals" if n.get("ratio_n") else ""
+        out.append(("What investors pay here", f"about {n['ratio']:.0%} of resale" + (f" ({src}{cnt})" if src else "") +
+                    f". On this house that is about {money(n['flipper'])} as it sits, after {money(n['repairs'])} of work."))
+    seller = []
+    if p.get("list_price"):
+        dom = p.get("days_on_market")
+        seller.append(f"the asking price of {money(p['list_price'])}" + (f", unsold for {dom} days" if dom else ""))
+    top = max((c for c in s["comps"] if c.get("sold_price")), key=lambda c: c["sold_price"], default=None)
+    if top:
+        seller.append(f"the highest sale, {street(top.get('address'), 40)} at {money(top['sold_price'])}")
+    if seller:
+        out.append(("What the seller will point to", "; ".join(seller) + ". " + str(s.get("active") or "")))
+    return out
 
 
 def to_text(s: dict[str, Any]) -> str:

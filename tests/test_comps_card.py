@@ -1,5 +1,4 @@
-"""The comps picture on the card (Rodrigo, 2026-12-03): same sales as the NUMBERS comment, with photos; one sheet per house."""
-import io
+"""The comps picture on the card (Rodrigo, 2026-12-03): tiles + one bar per sale, the ask and our numbers; one sheet per house."""
 from pathlib import Path
 
 import pytest
@@ -8,12 +7,6 @@ pytest.importorskip("PIL")
 from PIL import Image  # noqa: E402
 
 from titan import comps_card  # noqa: E402
-
-
-def _jpeg(url):
-    b = io.BytesIO()
-    Image.new("RGB", (64, 48), (10, 120, 200)).save(b, "JPEG")
-    return b.getvalue()
 
 
 def _snap():
@@ -53,21 +46,43 @@ class FakeAsana:
         self.deleted.append(gid)
 
 
-def test_sheet_is_drawn_with_photos_and_without(tmp_path):
-    asked = []
-    out = comps_card.render(tmp_path / "s.png", _snap(), lambda u: asked.append(u) or _jpeg(u))
+def test_sheet_is_tiles_and_bars(tmp_path):
+    s = _snap()
+    out = comps_card.render(tmp_path / "s.png", s)
     img = Image.open(out)
-    assert img.width == comps_card.W and img.height > 500
-    assert asked == ["https://x/front.jpg", "https://x/a.jpg"]          # the house and the one sale that has a photo
-    # photos that do not load, or no sales at all, still give a sheet
-    comps_card.render(tmp_path / "t.png", {**_snap(), "comps": []}, lambda u: None)
+    assert img.width == comps_card.W and img.height > 400
+    assert comps_card.anchor(s)["address"].startswith("2 Main")          # the renovated sale, with no drivers given
+    rows = comps_card.bars(s)
+    assert [r["kind"] for r in rows] == ["anchor", "sale", "ask", "ours", "ours"]      # sales high to low, the ask, then ours
+    assert comps_card.tiles(s)[0][0].startswith("Engine screen") and comps_card.tiles(s)[2][1] == "$505K"
+    # with a bottom line the numbers are ITS numbers; a spread that is not there is never drawn
+    s["numbers"]["ratio"] = 0.75
+    v = {"offer": 290000, "max_price": 310000, "arv_low": 490000, "arv_high": 500000, "as_is_low": 380000, "as_is_high": 400000, "repairs": 50000}
+    o = comps_card.ours(s, v)
+    assert (o["offer"], o["ceiling"], o["dispo"], o["fee"]) == (290000, 310000, 325000, 35000)
+    assert comps_card.ours(s, {**v, "offer": 330000, "max_price": 330000})["dispo"] is None
+    assert comps_card.tiles(s, v)[0][:2] == ("Our offer", "$290K")
+    comps_card.render(tmp_path / "v.png", s, v)
+    # no sales at all still gives a sheet
+    comps_card.render(tmp_path / "t.png", {**_snap(), "comps": []})
 
 
 def test_one_sheet_per_house_older_one_goes(tmp_path):
     a = FakeAsana()
-    assert comps_card.attach(Cfg(tmp_path), a, "card1", _snap(), _jpeg)
+    assert comps_card.attach(Cfg(tmp_path), a, "card1", _snap())
     assert a.attached[0][:2] == ("card1", "comps_7.png")
     assert a.deleted == ["old"]                                          # never the email picture, never his own file
+
+
+def test_numbers_comment_marks_the_anchor_and_ends_with_the_house():
+    from titan import comps_report
+    s = {**_snap(), "active": "No other active listings.", "averages": [], "extra": [], "screen": [], "still_open": [], "comp_check": []}
+    s["numbers"].update(ratio=0.75, ratio_source="ZIP 33323", ratio_n=14, fee=15000)
+    table = comps_report.text_table(s)
+    assert "* 2 Main St" in table and "THIS HOUSE, not sold" in table.splitlines()[-2] and "$450,000" in table
+    st = dict(comps_report.story(s))
+    assert "2 Main St sold for $505,000" in st["The anchor"] and "75% of resale" in st["What investors pay here"]
+    assert "unsold for 90 days" in st["What the seller will point to"]
 
 
 def test_sold_pull_keeps_photo_and_link():

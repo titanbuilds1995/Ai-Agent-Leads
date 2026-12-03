@@ -1,27 +1,94 @@
-"""The comps as a PICTURE on the card (Rodrigo, 2026-12-03: "really good comps ... with images and everything into our Asana").
+"""The comps as a PICTURE on the card (Rodrigo, 2026-12-03, with two screenshots: "something like this").
 
-One sheet per house: the house itself on top (its front photo, asking, size, $/sf), then one row per sale the snapshot used
-(photo, address, sold date, price, size, $/sf, beds / baths, year, distance, pool / water, condition), then the resale range and
-the comps grade. Built from the SAME snapshot the NUMBERS comment is written from (`comps_report.build`), so the picture and
-the table never disagree. Photos are the listing's own front photo from realtor.com (Mac only; a photo that does not load is a
-grey tile, the sheet is still made). Attached to the card as `comps_<property id>.png`; the older sheet for that house is deleted
-(one sheet per house, never a stack)."""
+One sheet per house, the layout he showed: three tiles (our price · the resale and what it is worth as it sits · the anchor
+sale), a legend, then one horizontal bar per sale, highest first (the anchor in green, the other closed sales in gray), the
+house's own asking price as a hollow bar (listed, not sold), and OUR numbers in blue (what an investor pays, the ceiling, the
+offer). Built from the SAME snapshot the NUMBERS comment is written from (`comps_report.build`) and, once it exists, the
+bottom line (`verdict.build`), so the picture and the comments never disagree. Attached to the card as
+`comps_<property id>.png`; the older sheet for that house is deleted (one sheet per house, never a stack)."""
 from __future__ import annotations
 
-import io
 import re
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from .util import log
 
 SHEET_RE = re.compile(r"^comps_(\d+)\.png$", re.I)
-W, PAD, ROW_H, TH_W, TH_H = 1100, 32, 150, 190, 130
-Fetch = Callable[[str], bytes | None]
+W, PAD, BAR, ROW = 1200, 36, 20, 38
+INK, INK2, GRID, AXIS = "#191919", "#666666", "#ececec", "#c2c2c2"
+GREEN, GRAY, BLUE = "#008a17", "#8a8a8a", "#257de0"       # anchor · other closed sales (neutral) · our numbers
 
 
 def money(n: Any) -> str:
     return f"${int(n):,}" if n else "?"
+
+
+def short(n: Any) -> str:
+    """$509K / $1.25M: what fits on a tile and at the end of a bar."""
+    if not n:
+        return "?"
+    n = int(n)
+    return f"${n / 1_000_000:.2f}M".replace("0M", "M") if n >= 1_000_000 else f"${round(n / 1000):,}K"
+
+
+def span(lo: Any, hi: Any) -> str:
+    return f"{short(lo)[:-1]}–{short(hi)[1:]}" if lo and hi and lo != hi and max(lo, hi) < 1_000_000 else short(hi or lo)
+
+
+def mmyy(d: Any, full: bool = False) -> str:
+    m = re.match(r"(\d{4})-(\d{2})", str(d or ""))
+    return (f"{m.group(2)}/{m.group(1) if full else m.group(1)[2:]}") if m else ""
+
+
+def street(addr: Any, n: int = 30) -> str:
+    return str(addr or "?").split(",")[0].strip()[:n]
+
+
+def _same(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    return street(a.get("address"), 60).lower() == street(b.get("address"), 60).lower() and a.get("sold_price") == b.get("sold_price")
+
+
+def anchor(s: dict[str, Any]) -> dict[str, Any] | None:
+    """The one sale the resale number leans on: the most similar sale behind the ARV (`comps_engine.arv` drivers), else the most
+    similar renovated sale, else the most similar sale."""
+    comps = [c for c in (s.get("comps") or []) if c.get("sold_price")]
+    if not comps:
+        return None
+    for d in s.get("drivers") or []:
+        for c in comps:
+            if _same(c, d):
+                return c
+    reno = [c for c in comps if c.get("condition") == "renovated"]
+    return max(reno or comps, key=lambda c: c.get("similarity") or 0)
+
+
+def tag(s: dict[str, Any], c: dict[str, Any]) -> str:
+    """The short note beside a sale: "anchor, renovated" / "renovated" / "as-is" / "condition unknown"."""
+    a = anchor(s)
+    cond = {"renovated": "renovated", "as-is": "as-is"}.get(c.get("condition") or "", "condition unknown")
+    return f"anchor, {cond}" if a is not None and _same(a, c) else cond
+
+
+def ours(s: dict[str, Any], v: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Our numbers in one place → {offer, ceiling, dispo, fee, arv_low, arv_high, as_is_low, as_is_high, ratio, final}. With a
+    bottom line `v` they are ITS numbers (dispo = the engine's own formula on the bottom line's resale and repairs); before it,
+    the engine's screen."""
+    n = s.get("numbers") or {}
+    ratio = n.get("ratio")
+    if v and v.get("offer"):
+        dispo = None
+        if ratio and v.get("arv_high"):
+            dispo = max(int(round(v["arv_high"] * ratio - (v.get("repairs") or 0), -3)), 0)
+        elif n.get("flipper"):
+            dispo = n["flipper"]
+        if dispo is not None and dispo <= v["offer"]:
+            dispo = None                                   # no room at that price: never draw a spread that is not there
+        return {"offer": v["offer"], "ceiling": v.get("max_price") if (v.get("max_price") or 0) > v["offer"] else None, "dispo": dispo,
+                "fee": dispo - v["offer"] if dispo else None, "arv_low": v.get("arv_low"), "arv_high": v.get("arv_high"),
+                "as_is_low": v.get("as_is_low"), "as_is_high": v.get("as_is_high"), "ratio": ratio, "final": True}
+    return {"offer": n.get("ours"), "ceiling": None, "dispo": n.get("flipper"), "fee": n.get("fee") if n.get("ours") else None,
+            "arv_low": n.get("arv_low"), "arv_high": n.get("arv"), "as_is_low": None, "as_is_high": None, "ratio": ratio, "final": False}
 
 
 def _font(size: int, bold: bool = False):
@@ -35,125 +102,152 @@ def _font(size: int, bold: bool = False):
     return ImageFont.load_default()
 
 
-def default_fetch(url: str) -> bytes | None:
-    from .condition import _download, _variants      # realtor.com stores a thumbnail link; the bigger size is tried first
-    for u in _variants(url)[:1] + [url]:
-        got = _download(u, timeout=12.0)
-        if got:
-            return got[0]
-    return None
+def _fit(d, text: str, font, width: int) -> str:
+    while text and d.textlength(text, font=font) > width:
+        text = text[:-2].rstrip(" ·,") + "…" if len(text) > 2 else ""
+    return text
 
 
-def _tile(url: str | None, fetch: Fetch, w: int, h: int):
-    from PIL import Image, ImageDraw, ImageOps
-    if url:
-        try:
-            data = fetch(url)
-            if data:
-                return ImageOps.fit(Image.open(io.BytesIO(data)).convert("RGB"), (w, h))
-        except Exception as e:  # noqa: BLE001 — a photo that will not open is a grey tile
-            log.debug("comps sheet: photo %s: %s", url, e)
-    img = Image.new("RGB", (w, h), "#eceff1")
-    ImageDraw.Draw(img).text((w // 2 - 30, h // 2 - 8), "no photo", font=_font(14), fill="#90a4ae")
-    return img
+def tiles(s: dict[str, Any], v: dict[str, Any] | None = None) -> list[tuple[str, str, str]]:
+    """(label, big number, small line) x 3."""
+    o, a, p = ours(s, v), anchor(s), s["p"]
+    sub1 = " · ".join(b for b in (f"walk away above {short(o['ceiling'])}" if o.get("ceiling") else "",
+                                  f"an investor pays {short(o['dispo'])}" if o.get("dispo") else "") if b)
+    t1 = ("Our offer" if o["final"] else "Engine screen (before the bottom line)", short(o["offer"]) if o.get("offer") else "no number yet",
+          sub1 or "not enough sales to set a price")
+    if o.get("as_is_high"):
+        t2 = ("Resale after the work / worth as it sits", f"{short(o['arv_high'])} / {span(o.get('as_is_low'), o['as_is_high'])}", "")
+    else:
+        t2 = ("Resale after the work", span(o.get("arv_low"), o.get("arv_high")) if o.get("arv_high") else "can't say", "")
+    sub2 = f"investors here pay about {o['ratio']:.0%} of resale" if o.get("ratio") else f"comps grade {s.get('grade') or '?'}"
+    t2 = (t2[0], t2[1], sub2)
+    if a:
+        t3 = ("Anchor sale", short(a["sold_price"]), " · ".join(b for b in (street(a.get("address"), 26), mmyy(a.get("sold_date"), True),
+                                                                           tag(s, a).replace("anchor, ", "")) if b))
+    else:
+        t3 = ("Anchor sale", "none", "no matching sale in the last 12 months")
+    lp = p.get("list_price")
+    if not a and lp:
+        t3 = ("Asking", short(lp), f"{p.get('days_on_market') or '?'} days on the market")
+    return [t1, t2, t3]
 
 
-def subject_photo(p: dict[str, Any]) -> str | None:
-    from .condition import photo_urls
-    try:
-        return (photo_urls(p, 1) or [None])[0]
-    except Exception:  # noqa: BLE001
-        return None
+def bars(s: dict[str, Any], v: dict[str, Any] | None = None, max_comps: int = 10) -> list[dict[str, Any]]:
+    """The rows of the chart, top to bottom: sales high to low, the asking price, then our numbers."""
+    a, p, o = anchor(s), s["p"], ours(s, v)
+    comps = sorted([c for c in (s.get("comps") or []) if c.get("sold_price")], key=lambda c: -c["sold_price"])
+    if len(comps) > max_comps:                       # the anchor always stays
+        keep = comps[:max_comps]
+        if a is not None and not any(_same(a, c) for c in keep):
+            keep[-1] = a
+        comps = sorted(keep, key=lambda c: -c["sold_price"])
+    rows = [{"label": " · ".join(b for b in (street(c.get("address")), mmyy(c.get("sold_date"))) if b), "value": int(c["sold_price"]),
+             "kind": "anchor" if a is not None and _same(a, c) else "sale"} for c in comps]
+    if p.get("list_price"):
+        dom = p.get("days_on_market")
+        rows.append({"label": "Asking, not sold" + (f" · {dom} days" if dom else ""), "value": int(p["list_price"]), "kind": "ask"})
+    for label, key in (("An investor pays", "dispo"), ("Walk away above", "ceiling"), ("Our offer" if o["final"] else "Engine screen", "offer")):
+        if o.get(key):
+            rows.append({"label": label, "value": int(o[key]), "kind": "ours"})
+    return rows
 
 
-def _facts(c: dict[str, Any]) -> str:
-    bits = []
-    if c.get("beds"):
-        bits.append(f"{c['beds']:g} bd")
-    if c.get("baths"):
-        bits.append(f"{c['baths']:g} ba")
-    if c.get("sqft"):
-        bits.append(f"{int(c['sqft']):,} sf")
-    if c.get("year_built"):
-        bits.append(f"built {c['year_built']}")
-    return " · ".join(bits) or "size not on the record"
+def _step(top: float) -> int:
+    for st in (25_000, 50_000, 100_000, 200_000, 250_000, 500_000, 1_000_000, 2_000_000):
+        if top / st <= 7:
+            return st
+    return 5_000_000
 
 
-def render(path: Path, s: dict[str, Any], fetch: Fetch | None = None, max_comps: int = 10) -> Path:
-    """Draw the sheet for one snapshot `s` (comps_report.build)."""
+def render(path: Path, s: dict[str, Any], v: dict[str, Any] | None = None, max_comps: int = 10) -> Path:
+    """Draw the sheet for one snapshot `s` (comps_report.build) and, when there is one, its bottom line `v`."""
     from PIL import Image, ImageDraw
-    fetch = fetch or default_fetch
-    p, n, comps = s["p"], s.get("numbers") or {}, list(s.get("comps") or [])[:max_comps]
-    f_h, f_b, f_s, f_big, f_sm = _font(24, True), _font(17, True), _font(15), _font(20, True), _font(13)
-    head_h, foot_h = 210, 150
-    h = PAD + head_h + 40 + ROW_H * max(len(comps), 1) + foot_h + PAD
+    p, rows, tl = s["p"], bars(s, v, max_comps), tiles(s, v)
+    f_h, f_lab, f_big, f_s, f_b, f_sm = _font(26, True), _font(15), _font(30, True), _font(15), _font(15, True), _font(13)
+    tile_y, tile_h = PAD + 78, 118
+    leg_y = tile_y + tile_h + 26
+    plot_y = leg_y + 40
+    h = plot_y + ROW * max(len(rows), 1) + 34 + 60 + PAD
     img = Image.new("RGB", (W, h), "#ffffff")
     d = ImageDraw.Draw(img)
-    d.rectangle([0, 0, W, 8], fill="#0b3d2e")
-    # the house
-    y = PAD
-    img.paste(_tile(subject_photo(p), fetch, 250, 180), (PAD, y))
-    x = PAD + 270
-    d.text((x, y), "THE HOUSE", font=f_sm, fill="#0b3d2e")
-    d.text((x, y + 20), f"{p.get('street')}, {p.get('city')}", font=f_h, fill="#202124")
+    # title
+    d.text((PAD, PAD), _fit(d, f"{p.get('street')}, {p.get('city')}", f_h, W - 2 * PAD), font=f_h, fill=INK)
     lp, sf = p.get("list_price"), p.get("sqft")
-    d.text((x, y + 60), f"Asking {money(lp)}" + (f" · ${lp / sf:,.0f}/sf" if lp and sf else ""), font=f_big, fill="#202124")
-    d.text((x, y + 94), _facts(p) + (f" · lot {int(p['lot_sqft']):,} sf" if p.get("lot_sqft") else ""), font=f_s, fill="#5f6368")
-    dom = p.get("days_on_market")
-    d.text((x, y + 118), " · ".join(b for b in (f"{dom} days on market" if dom else "", f"ZIP {p.get('zip')}" if p.get("zip") else "",
-                                                    str(p.get("property_type") or "")) if b), font=f_s, fill="#5f6368")
-    d.text((x, y + 150), f"Comps grade {s.get('grade') or '?'} · {len(s.get('comps') or [])} sales · {s.get('area') or ''} · {s.get('period') or ''}",
-           font=f_s, fill="#0b3d2e")
-    y += head_h
-    d.text((PAD, y), "THE SALES IT IS COMPARED TO", font=f_sm, fill="#0b3d2e")
-    y += 28
-    d.line([PAD, y, W - PAD, y], fill="#e0e0e0", width=1)
-    if not comps:
-        d.text((PAD, y + 20), "No matching sales in the last 12 months. The number on the card is a guess.", font=f_b, fill="#b71c1c")
-    for i, c in enumerate(comps):
-        ry = y + 10 + i * ROW_H
-        img.paste(_tile(c.get("photo"), fetch, TH_W, TH_H), (PAD, ry))
-        cx = PAD + TH_W + 20
-        d.text((cx, ry), f"{i + 1}. {str(c.get('address') or '?')[:52]}", font=f_b, fill="#202124")
-        d.text((cx, ry + 28), _facts(c), font=f_s, fill="#5f6368")
-        feat = " · ".join(b for b in ("pool" if c.get("pool") else "", "water" if c.get("water") else "",
-                                        f"condition: {c['condition']}" if c.get("condition") else "",
-                                        f"{c['distance_mi']} mi away" if c.get("distance_mi") is not None else "",
-                                        f"MLS {c['mls']}" if c.get("mls") else "") if b)
-        d.text((cx, ry + 52), feat, font=f_s, fill="#5f6368")
-        if sf and c.get("sqft"):
-            diff = (c["sqft"] - sf) / sf * 100
-            d.text((cx, ry + 76), "same size" if abs(diff) < 5 else f"{abs(diff):.0f}% {'bigger' if diff > 0 else 'smaller'} than the house",
-                   font=f_sm, fill="#80868b")
-        rx = W - PAD - 230
-        d.text((rx, ry), money(c.get("sold_price")), font=f_h, fill="#0b3d2e")
-        d.text((rx, ry + 34), f"${c['ppsf']:,.0f}/sf" if c.get("ppsf") else "$/sf ?", font=f_b, fill="#202124")
-        d.text((rx, ry + 60), f"sold {str(c.get('sold_date') or '?')[:10]}", font=f_s, fill="#5f6368")
-        d.line([PAD, ry + ROW_H - 10, W - PAD, ry + ROW_H - 10], fill="#eeeeee", width=1)
-    # the numbers
-    fy = y + 10 + ROW_H * max(len(comps), 1) + 10
-    d.rectangle([PAD, fy, W - PAD, fy + foot_h - 20], fill="#f1f8f4")
-    lo, hi = n.get("arv_low"), n.get("arv")
-    line1 = (f"Resale after the work: {money(lo)} to {money(hi)}" if lo and hi and lo != hi else f"Resale after the work: {money(hi)}") if hi else \
-        "Resale after the work: not enough sales to say"
-    d.text((PAD + 16, fy + 14), line1, font=f_big, fill="#202124")
-    bits = []
-    if n.get("repairs") is not None and not n.get("land"):
-        bits.append(f"Repairs about {money(n['repairs'])} ({n.get('repair_tier')})")
-    if n.get("flipper") is not None:
-        bits.append(f"an investor pays about {money(n['flipper'])}")
-    if n.get("ours") is not None:
-        bits.append(f"engine screen {money(n['ours'])}")
-    d.text((PAD + 16, fy + 48), " · ".join(bits), font=f_s, fill="#202124")
-    d.text((PAD + 16, fy + 76), "Engine numbers before the bottom line. The offer and the ceiling are in the BOTTOM LINE comment.",
-           font=f_sm, fill="#5f6368")
-    d.text((PAD + 16, fy + 98), f"Titan Realty Investments · internal · {s.get('date') or ''} · {s.get('source') or ''}"[:140], font=f_sm, fill="#80868b")
+    facts = " · ".join(b for b in (f"Asking {money(lp)}" if lp else "", f"{int(sf):,} sf" if sf else "", f"${lp / sf:,.0f}/sf" if lp and sf else "",
+                                   f"{p['beds']:g} bd" if p.get("beds") else "", f"{p['baths']:g} ba" if p.get("baths") else "",
+                                   f"built {p['year_built']}" if p.get("year_built") else "",
+                                   f"{p['days_on_market']} days on the market" if p.get("days_on_market") else "") if b)
+    d.text((PAD, PAD + 40), _fit(d, facts, f_s, W - 2 * PAD), font=f_s, fill=INK2)
+    # tiles
+    gap = 16
+    tw = (W - 2 * PAD - 2 * gap) // 3
+    for i, (label, big, sub) in enumerate(tl):
+        x = PAD + i * (tw + gap)
+        d.rounded_rectangle([x, tile_y, x + tw, tile_y + tile_h], radius=10, fill="#f6f6f4")
+        d.text((x + 18, tile_y + 14), _fit(d, label, f_sm, tw - 36), font=f_sm, fill=INK2)
+        d.text((x + 18, tile_y + 38), _fit(d, big, f_big, tw - 36), font=f_big, fill=INK)
+        d.text((x + 18, tile_y + 84), _fit(d, sub, f_sm, tw - 36), font=f_sm, fill=INK2)
+    # legend (identity is never color alone: every bar also carries its own label)
+    x = PAD
+    for kind, text in (("anchor", "Anchor sale"), ("sale", "Other closed sales"), ("ask", "This house, asking (not sold)"),
+                       ("ours", "Our numbers")):
+        if not any(r["kind"] == kind for r in rows):
+            continue
+        box = [x, leg_y + 2, x + 14, leg_y + 16]
+        if kind == "ask":
+            d.rounded_rectangle(box, radius=3, outline=INK2, width=2)
+        else:
+            d.rounded_rectangle(box, radius=3, fill={"anchor": GREEN, "sale": GRAY, "ours": BLUE}[kind])
+        d.text((x + 22, leg_y), text, font=f_s, fill=INK2)
+        x += 22 + int(d.textlength(text, font=f_s)) + 28
+    # the plot: one axis, from zero (a bar's length is its price)
+    if not rows:
+        d.text((PAD, plot_y + 6), "No matching sales in the last 12 months and no asking price: nothing to draw.", font=f_b, fill=INK)
+    else:
+        lab_w = min(max(int(d.textlength(r["label"], font=f_b)) for r in rows) + 28, 380)
+        x0, x1 = PAD + lab_w, W - PAD - 84
+        top = max(r["value"] for r in rows)
+        st = _step(top)
+        top = (int(top / st) + 1) * st
+        px = lambda val: x0 + (x1 - x0) * val / top  # noqa: E731
+        bottom = plot_y + ROW * len(rows)
+        for k in range(0, int(top / st) + 1):
+            gx = px(k * st)
+            d.line([gx, plot_y, gx, bottom], fill=GRID if k else AXIS, width=1)
+            t = "$0" if not k else short(k * st)
+            d.text((gx - d.textlength(t, font=f_sm) / 2, bottom + 8), t, font=f_sm, fill=INK2)
+        first_ours = next((i for i, r in enumerate(rows) if r["kind"] == "ours"), None)
+        for i, r in enumerate(rows):
+            cy = plot_y + i * ROW + ROW // 2
+            if i == first_ours and i:
+                d.line([PAD, cy - ROW // 2, x1, cy - ROW // 2], fill=GRID, width=1)
+            f = f_b if r["kind"] in ("anchor", "ours") else f_lab
+            lab = _fit(d, r["label"], f, lab_w - 16)
+            d.text((x0 - 12 - d.textlength(lab, font=f), cy - 9), lab, font=f, fill=INK2 if r["kind"] == "sale" else INK)
+            end = max(px(r["value"]), x0 + 8)
+            box = [x0, cy - BAR // 2, end, cy + BAR // 2]
+            if r["kind"] == "ask":
+                d.rounded_rectangle(box, radius=4, outline=INK2, width=2, fill="#ffffff")
+            else:
+                d.rounded_rectangle(box, radius=4, fill={"anchor": GREEN, "sale": GRAY, "ours": BLUE}[r["kind"]])
+                d.rectangle([x0, cy - BAR // 2, x0 + 4, cy + BAR // 2], fill={"anchor": GREEN, "sale": GRAY, "ours": BLUE}[r["kind"]])  # square at the baseline
+            d.text((end + 8, cy - 9), short(r["value"]), font=f_b, fill=INK)
+        d.line([x0, plot_y, x0, bottom], fill=AXIS, width=1)
+    # footer
+    fy = h - PAD - 40
+    o = ours(s, v)
+    note = ("Our numbers are the bottom line's." if o["final"] else
+            "Our number here is the engine's first screen; the bottom line replaces this picture when it is ready.")
+    d.text((PAD, fy), _fit(d, f"Comps grade {s.get('grade') or '?'} · {len(s.get('comps') or [])} sales · {s.get('area') or ''} · "
+                               f"{s.get('period') or ''}. {note}", f_sm, W - 2 * PAD), font=f_sm, fill=INK2)
+    d.text((PAD, fy + 20), _fit(d, f"Titan Realty Investments · internal, never sent · {s.get('date') or ''}", f_sm, W - 2 * PAD),
+           font=f_sm, fill=INK2)
     path.parent.mkdir(parents=True, exist_ok=True)
     img.save(path, "PNG", optimize=True)
     return path
 
 
-def attach(cfg: Any, asana, card_gid: str, s: dict[str, Any], fetch: Fetch | None = None) -> bool:
+def attach(cfg: Any, asana, card_gid: str, s: dict[str, Any], v: dict[str, Any] | None = None) -> bool:
     """Make the sheet for one snapshot, put it on the card, take the older sheet for the same house off. Never raises: the
     NUMBERS comment is the source of truth, a missing picture is not fatal."""
     if not cfg.get("comps_report.sheet", True) or not hasattr(asana, "attach"):
@@ -161,7 +255,7 @@ def attach(cfg: Any, asana, card_gid: str, s: dict[str, Any], fetch: Fetch | Non
     try:
         pid = s["p"]["id"]
         name = f"comps_{pid}.png"
-        path = render(cfg.path("reports") / "comps" / name, s, fetch)
+        path = render(cfg.path("reports") / "comps" / name, s, v)
         old = [a["gid"] for a in (asana.attachments(card_gid) or []) if a.get("gid") and (a.get("name") or "").lower() == name] \
             if hasattr(asana, "attachments") else []
         asana.attach(card_gid, path, name)

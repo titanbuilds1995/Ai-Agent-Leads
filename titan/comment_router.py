@@ -292,6 +292,8 @@ def numbers_snapshot(conn, cfg: Any, asana, card_gid: str, card: dict[str, Any],
         slug = re.sub(r"[^a-z0-9]+", "-", f"{p['street']} {p['city']}".lower()).strip("-")
         (out_dir / f"{slug}.md").write_text(comps_report.to_text(s))
         asana.comment_html(card_gid, comps_report.to_comment(s, tail))
+        from . import comps_card
+        comps_card.attach(cfg, asana, card_gid, s)      # the same sales as a picture, with photos (Rodrigo, 2026-12-03)
     if keep is not None:          # the bottom line (titan/verdict.py) reads the same snapshots
         keep.extend(snaps)
     return len(snaps)

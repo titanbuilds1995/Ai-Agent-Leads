@@ -113,7 +113,8 @@ def comps_fn(cfg: Any, conn, scrape: Scrape | None = None, months: int | None = 
     min_zip = max(cfg.get("valuation.min_comps", 3) * 3, 8)
 
     def load(location: str) -> list[dict[str, Any]]:
-        key = f"hh-sold:{location}:{today_et()}" + (f":{months}m" if months != cfg.get("valuation.comp_months", 6) else "")
+        # ":p" = this pull keeps each sale's photo and link (comps sheet, 2026-12-03); older cache rows without them are not reused
+        key = f"hh-sold:{location}:{today_et()}:p" + (f":{months}m" if months != cfg.get("valuation.comp_months", 6) else "")
         if key in cache:
             return cache[key]
         row = conn.execute("SELECT comps FROM comps_cache WHERE key=?", (key,)).fetchone()
@@ -158,7 +159,10 @@ def comp_details(it: dict[str, Any], l) -> dict[str, Any]:
     tags = {str(t).lower() for t in (it.get("tags") or []) if t}
     src = it.get("source") or {}
     desc = it.get("description") if isinstance(it.get("description"), dict) else {}
+    ph = it.get("primary_photo") if isinstance(it.get("primary_photo"), dict) else {}
+    first = next((x.get("href") for x in (it.get("photos") or []) if isinstance(x, dict) and x.get("href")), None)
     return {"year_built": l.year_built, "beds": l.beds, "baths": l.baths, "remarks": (l.remarks or "")[:400],
+            "photo": ph.get("href") or first, "url": l.listing_url,
             "hoa": l.hoa, "sub_type": desc.get("sub_type"), "units": l.units, "tags": sorted(tags)[:12],
             "pool": any("pool" in t for t in tags) or None, "water": any(w in t for t in tags for w in ("waterfront", "lake", "canal", "water_view")) or None,
             "mls": (src.get("listing_id") if isinstance(src, dict) else None) or it.get("mls_id") or it.get("listing_id")}

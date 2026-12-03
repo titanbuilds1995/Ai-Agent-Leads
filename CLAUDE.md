@@ -896,6 +896,15 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-03 ~1am ET, RESUME HERE: **comps picture on the card built** (Rodrigo: "really good comps … with images and everything
+  into our Asana"). `titan/comps_card.py`: after every NUMBERS comment (`comment_router.numbers_snapshot`) one PNG per house is attached
+  to the card, `comps_<property id>.png`: the house (front photo, asking, size) and each sale the snapshot used (its realtor.com photo,
+  price, $/sf, sold date, beds / baths, year, distance, pool / water, condition), then the resale range and grade; the older sheet for
+  that house is deleted. The sold pull now keeps each sale's `photo` and `url` (`comp_details`; cache key got ":p"). Off switch
+  `comps_report.sheet: false`. 3 tests; suite passes except the same 3 + test_webhook. NOT run live (photos load on the Mac only):
+  unverified that HomeHarvest's raw sold rows carry `primary_photo`. **Open: he then said "No but I want the same pictures that we get
+  here when we comp" and no picture reached this session: ask what "here" is (a screenshot) before changing the layout.** The 19
+  "Run the numbers" comments from Dec 2 are still waiting on the cards; on the Mac: `git pull --no-edit && make comments-now`.
 - 2026-12-02 ~8:05pm ET, RESUME HERE: Rodrigo asked for comps on every card in Needs Me (20 cards, 22 houses; he moved most there
   Dec 2 afternoon, unsent first emails). The cloud cannot run comps (no database, realtor.com blocked, Mac not attached), so a "Run the
   numbers on this house: full comps and the bottom line." comment was posted on 19 cards for the Mac's comments pass (first pass 8am

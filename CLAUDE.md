@@ -914,6 +914,13 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-04: **Spanish training manual for a junior acquisitions agent written** (off-market / distressed houses, Spanish-speaking
+  owners; 17 chapters: wholesaling, the role, Miami history + migration, market, leads, distress situations, construction, damage +
+  repair costs, numbers, seller psychology, negotiation, the call + scripts, law + ethics, glossary, 30-day plan, sources). It is a
+  Claude doc, not in this repo: https://claude.ai/artifact/8EMPy9mpLR3qBXYmTRsupE. No code changed. Limits: the cloud could search
+  but not OPEN web pages, so figures and statute numbers come from search summaries (links beside each); the legal chapter (14) and the
+  distress chapter (7) need a Florida attorney's read before it is company policy; repair costs are from retail guides (swap in his
+  contractors' prices). Open for Rodrigo: the company name / phone for the scripts, and whether the "our practice" lines in 14.6 match his.
 - 2026-12-03 ~2:30pm ET, RESUME HERE: **land math for a house built** (Decisions → A house can be run as LAND). 1 test; suite
   passes except the same 3 + test_webhook. NOT run on real data. After the Mac pulls `claude/keen-mayer-o8bcqj` Rodrigo comments
   "run it as land" on Karla's card (his 1:42pm comment was already used up by the old code). Watch: how many lot sales come back

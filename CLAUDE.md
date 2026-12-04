@@ -925,6 +925,9 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   quick tests, good / fair / dead deal, what a wrong ARV or repair number does, the rental buyer) with 3 charts, plus 7 drawings in
   chapters 2, 3, 4, 7, 9, 10, 13. Pictures are drawn diagrams (the cloud cannot download photos). The thresholds in 10B (15% investor
   margin, $15,000 fee) are teaching numbers: open for Rodrigo, his real minimum fee and the margin his buyers ask for.
+  Then 10B.2a–c added: where each number comes from and what it pays (selling 7.5%, buying + hard money 5%, holding, repairs,
+  investor profit), where our fee comes from (MAO minus the seller's price, paid by title at closing) and the money chain drawing.
+  The cost breakdowns (5.5% commissions, 2 points, 11% interest, monthly holding) are typical figures, not his: he can correct them.
 - 2026-12-03 ~2:30pm ET, RESUME HERE: **land math for a house built** (Decisions → A house can be run as LAND). 1 test; suite
   passes except the same 3 + test_webhook. NOT run on real data. After the Mac pulls `claude/keen-mayer-o8bcqj` Rodrigo comments
   "run it as land" on Karla's card (his 1:42pm comment was already used up by the old code). Watch: how many lot sales come back

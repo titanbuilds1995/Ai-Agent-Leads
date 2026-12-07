@@ -735,6 +735,10 @@ def cmd_comments(cfg, args):
     stage("card_slim", lambda: slim_cards(conn, cfg, asana))   # 2026-11-30: older email pictures off every card, once each (120 a pass)
     conn.commit()
     from .follow_up_column import work as follow_up_column
+    if cfg.get("outreach.follow_up.auto_send"):
+        from .board_clean import homeharvest_lookup
+        from .follow_up import release_waiting
+        stage("follow_up_release", lambda: release_waiting(conn, cfg, asana, lookup=homeharvest_lookup(cfg)))   # 2026-12-07: template follow-ups held only by an unreachable reader
     stage("follow_up_column", lambda: follow_up_column(conn, cfg, asana, c["llm"]))   # 2026-11-24: his Follow Up column (writes; sending stays with the round)
     conn.commit()
     if cfg.get("commercial.enabled") and cfg.get("commercial.asana.project"):
@@ -787,6 +791,10 @@ def cmd_approvals(cfg, args):
     from .end_of_day import track_board
     stage("board", lambda: track_board(conn, cfg, asana))   # before the engine moves anything: a card gone since the last look was deleted by hand
     from .follow_up_column import work as follow_up_column
+    if cfg.get("outreach.follow_up.auto_send"):
+        from .board_clean import homeharvest_lookup
+        from .follow_up import release_waiting
+        stage("follow_up_release", lambda: release_waiting(conn, cfg, asana, lookup=homeharvest_lookup(cfg)))   # 2026-12-07: template follow-ups held only by an unreachable reader
     stage("follow_up_column", lambda: follow_up_column(conn, cfg, asana, c["llm"]))   # 2026-11-24: cleared follow-ups go to Approved and send in this round
     stage("send", lambda: send_approved(conn, cfg, asana, c["gmail"], jitter_s=args.jitter, llm=c["llm"]))
     if c["gmail"] is None and (out.get("send") or {}).get("waiting"):

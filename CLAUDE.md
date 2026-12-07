@@ -908,12 +908,26 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   this lot, no ARV, no repairs, first Comp check line "Run as LAND, not as a flip: <why>". The bottom line's reader is told
   (`valued_as_land`) and the rules-only bottom line uses the land value. Per ask: a later plain "numbers" is flip math again unless
   the listing says demolition. Not built: saving "this one is land" on the house for good, size-matching the lots.
+- **Follow-ups never wait for him because Claude was down (Rodrigo, 2026-12-07, MLS DEALS: "why am I having to approve the follow up
+  emails … I just want them to be approved by themselves. It makes no sense for me to have to use my judgment two times")**: ~35
+  follow-ups sat in Needs Me (Dec 4 evening, Dec 7 morning) because Claude was unreachable on the Mac: each was a template and the
+  second read was "not done", which counted as not cleared. Now a TEMPLATE follow-up (his fixed wording, house checked that day) whose
+  reader was only unreachable goes to Approved (`follow_up.fixed_wording`; the card says so). Still Needs Me: a reader that really
+  objects (FIX / HOLD), and a Claude-written follow-up nobody read. Approvals stage `follow_up_release` (`follow_up.release_waiting`)
+  moves the ones already parked to Approved once: text unchanged, card still in Needs Me, agent silent, house looked up again when the
+  draft is older than today (not active / can't tell → left). Send-time guards (contact guard, claims, bulk, cap, window) still apply.
+  This narrows "reader unreachable = not cleared" for the follow-up sequence only.
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
 - (none)
 
 ## Current status
+- 2026-12-07 ~4pm ET, RESUME HERE: **follow-ups no longer wait for him when Claude is down** (Decisions → Follow-ups never wait).
+  1 test; suite passes except the same 3 + test_webhook. NOT live until the Mac pulls `claude/awesome-babbage-xk8f0m`; the first
+  approvals round then releases the parked ones (watch `follow_up_release`: released / left) and they send at 5 a round. **Root cause
+  still open: Claude is unreachable on the Mac** (every follow-up Dec 4 and Dec 7 was a template): `make claude-check`, else
+  `make claude-login`; the login expires Dec 18.
 - 2026-12-03 ~2:30pm ET, RESUME HERE: **land math for a house built** (Decisions → A house can be run as LAND). 1 test; suite
   passes except the same 3 + test_webhook. NOT run on real data. After the Mac pulls `claude/keen-mayer-o8bcqj` Rodrigo comments
   "run it as land" on Karla's card (his 1:42pm comment was already used up by the old code). Watch: how many lot sales come back

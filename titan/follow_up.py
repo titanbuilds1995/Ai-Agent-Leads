@@ -343,6 +343,62 @@ def _check_status(conn, props_full: list[dict[str, Any]], lookup) -> tuple[str, 
     return ("pending" if any(s == PENDING for _, s in states) else "gone"), states
 
 
+# Rodrigo, 2026-12-07 ("why am I having to approve the follow up emails ... I just want them to be approved by themselves. It makes
+# no sense for me to have to use my judgment two times"): about 35 follow-ups sat in Needs Me on Dec 4 and Dec 7 because Claude was
+# unreachable on the Mac, so they were templates and the second read was "not done". A template is his own fixed wording, the house
+# was checked the same day, and the send-time checks still apply, so a reader that is merely unreachable no longer holds it. A
+# reader that actually OBJECTS (FIX / HOLD) still does, and so does a Claude-written follow-up nobody read.
+FIXED_LINE = "⚖️ Second read: not done (Claude was unreachable). Fixed follow-up wording, house checked today, so it goes on its own."
+
+
+def fixed_wording(source: str, review: dict[str, Any] | None) -> bool:
+    return source == "template" and review is not None and review.get("verdict") is None
+
+
+def release_waiting(conn, cfg: Any, asana, lookup=None, limit: int = 60) -> dict[str, int]:
+    """Template follow-ups already parked in Needs Me only because the second reader was unreachable go to Approved, once: the text
+    on file is still the template, the card still sits in Needs Me, the agent has not answered, and (with `lookup`) the house is
+    still for sale today. Anything else is left alone."""
+    from .answers import _squash, approve, pending
+    from .approvals import needs_me_section
+    n = {"released": 0, "left": 0}
+    _steps(conn, 0)
+    rows = conn.execute("SELECT s.outreach_id, s.step, s.card_gid, s.body, s.created_at FROM follow_up_steps s "
+                        "WHERE s.verdict='unread' ORDER BY s.created_at").fetchall()
+    if not rows:
+        return n
+    nm = needs_me_section(cfg, asana)
+    in_nm = {t["gid"] for t in asana.section_tasks(nm)}
+    for r in rows:
+        if n["released"] >= limit:
+            break
+        oid, gid = r["outreach_id"], r["card_gid"]
+        ans = pending(conn, oid)
+        row = conn.execute("SELECT * FROM outreach WHERE id=?", (oid,)).fetchone()
+        ok = (ans and ans["state"] != "approved" and "Written by: template" in ans["note"] and _squash(ans["body"]) == _squash(r["body"])
+              and gid in in_nm and row and not _real_reply(conn, row["agent_id"], row["sent_at"] or r["created_at"]))
+        if ok and lookup is not None and (r["created_at"] or "")[:10] != iso()[:10]:
+            pids = json.loads(row["property_ids"] or "[]")
+            full = [db.row_to_dict(x) for x in conn.execute(
+                f"SELECT * FROM properties WHERE id IN ({','.join('?' * len(pids)) or 'NULL'})", pids).fetchall()]
+            ok = _check_status(conn, full, lookup)[0] == "active"
+        if not ok:
+            n["left"] += 1
+            continue
+        approve(conn, cfg, asana, oid, gid)
+        conn.execute("UPDATE follow_up_steps SET verdict='fixed' WHERE outreach_id=? AND step=?", (oid, r["step"]))
+        conn.commit()
+        try:
+            asana.comment(gid, f"Follow-up {r['step']} of 3 approved on its own (Rodrigo, 2026-12-07: follow-ups do not wait for you). "
+                               "It is the fixed follow-up wording and the house is still for sale. It goes out at the next send round. "
+                               "Drag the card out of Approved to stop it.")
+        except Exception as e:  # noqa: BLE001
+            log.warning("follow-up release comment: %s", e)
+        n["released"] += 1
+    log.info("follow-ups released: %s", n)
+    return n
+
+
 def post_follow_ups(conn, cfg: Any, asana, llm, after_days: int | None = None, limit: int = 25, approve: bool = False,
                     lookup=None, dry_run: bool = False) -> dict[str, Any]:
     """The next due follow-up per silent agent, as the NEXT EMAIL on the lead's own card (one card per lead, Rodrigo 2026-11-03).
@@ -401,7 +457,8 @@ def post_follow_ups(conn, cfg: Any, asana, llm, after_days: int | None = None, l
             n["skipped"] += 1
             continue
         cleared = second_read.passed(review)
-        go = approve and cleared
+        fixed = fixed_wording(source, review)
+        go = approve and (cleared or fixed)
         if dry_run:
             n["posted"] += 1
             n["cards"].append({"agent": agent.get("name"), "step": step, "body": body, "cleared": cleared, "why": (review or {}).get("why")})
@@ -409,12 +466,12 @@ def post_follow_ups(conn, cfg: Any, asana, llm, after_days: int | None = None, l
         note = (f"FOLLOW-UP {step} of 3 to {first_name(agent.get('name'))}\n"
                 f"• Why: no answer to our earlier email{'s' if step > 1 else ''}; the house is still for sale (checked today). Same thread.\n"
                 f"• Written by: {'Charles (Claude)' if source == 'claude' else 'template'}"
-                + (f"\n• {second_read.line(review)}" if second_read.line(review) else ""))
+                + (f"\n• {FIXED_LINE}" if fixed else f"\n• {second_read.line(review)}" if second_read.line(review) else ""))
         gid = set_answer(conn, cfg, asana, row["id"], body, note=note.strip(), approved=go)
         if gid:
             _steps(conn, row["id"])
             conn.execute("INSERT OR REPLACE INTO follow_up_steps(outreach_id, step, card_gid, body, verdict, created_at) VALUES(?,?,?,?,?,?)",
-                         (row["id"], step, gid, body, (review or {}).get("verdict") or ("off" if review is None else "unread"), iso()))
+                         (row["id"], step, gid, body, (review or {}).get("verdict") or ("off" if review is None else "fixed" if go and fixed else "unread"), iso()))
             if step == 1:
                 conn.execute("INSERT OR REPLACE INTO follow_ups(outreach_id, card_gid, body, created_at) VALUES(?,?,?,?)", (row["id"], gid, body, iso()))
             conn.commit()

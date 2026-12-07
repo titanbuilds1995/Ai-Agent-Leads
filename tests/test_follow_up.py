@@ -339,3 +339,26 @@ def test_audit_says_why_each_sent_email_is_or_is_not_getting_a_follow_up(loaded,
     for _ in range(2):
         post_follow_ups(loaded, cfg, asana, None, lookup=lambda p: None)
     assert state()[other] == "unclear"
+
+
+def test_template_follow_up_goes_on_its_own_when_the_reader_is_unreachable_and_parked_ones_are_released(loaded, cfg, tmp_path, monkeypatch):
+    """Rodrigo, 2026-12-07: "why am I having to approve the follow up emails ... I just want them to be approved by themselves"."""
+    from titan.follow_up import release_waiting
+    asana, s = _sent(loaded, cfg, tmp_path, monkeypatch)
+    cfg.raw["outreach"].setdefault("second_read", {})["enabled"] = True
+    nm = asana.ensure_section(None, "Needs Me")
+    # the old behaviour, as it sits on the board today: parked in Needs Me, verdict 'unread'
+    out = post_follow_ups(loaded, cfg, asana, None, approve=False, limit=1)
+    gid = out["cards"][0]["card"]
+    assert asana.where[gid] == nm
+    assert loaded.execute("SELECT verdict FROM follow_up_steps WHERE card_gid=?", (gid,)).fetchone()[0] == "unread"
+    assert release_waiting(loaded, cfg, asana, lookup=lambda p: None)["released"] == 1       # written today: no second lookup needed
+    assert asana.where[gid] == s["approved"] and release_waiting(loaded, cfg, asana)["released"] == 0
+    # from now on: reader unreachable + template = Approved straight away
+    out = post_follow_ups(loaded, cfg, asana, None, approve=True, limit=1)
+    assert out["approved"] == 1 and asana.where[out["cards"][0]["card"]] == s["approved"]
+    # a parked one he edited, or whose agent answered, stays his
+    out = post_follow_ups(loaded, cfg, asana, None, approve=False, limit=1)
+    gid = out["cards"][0]["card"]
+    loaded.execute("UPDATE outreach SET answer_draft=answer_draft || ' my edit' WHERE asana_task_id=?", (gid,))
+    assert release_waiting(loaded, cfg, asana)["released"] == 0 and asana.where[gid] == nm

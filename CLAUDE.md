@@ -923,6 +923,13 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-07 ~4pm ET (Mac), RESUME HERE: **follow-up release is live** (e96a076 pulled, fast-forward; tests pass; `make claude-check`
+  OK through the Mac's own login, the .env token is still refused 401). The 5-minute comments pass picked the code up first (3:43pm):
+  `follow_up_release` released 21 / left 19; the approvals round a minute later: released 0 / left 19, 5 follow-ups sent, 16 approved
+  waiting (5 a round). The 19 left are none of them stuck: 10 he had dragged to Approved himself at 3:40pm (they send as his
+  approvals), 8 are old Nov 24 rows long since handled (sent, rewritten in his words, or card gone), 1 card is gone (Maria Garcia).
+  They are counted as "left" every round: harmless noise, could be closed out. Seen, his call: the follow-up sequence pulled William
+  Cody's card out of Skip (he skipped it Dec 3) back to Needs Me for follow-up 1. This branch IS GitHub's default; nothing to merge.
 - 2026-12-07 ~4pm ET, RESUME HERE: **follow-ups no longer wait for him when Claude is down** (Decisions → Follow-ups never wait).
   1 test; suite passes except the same 3 + test_webhook. NOT live until the Mac pulls `claude/awesome-babbage-xk8f0m`; the first
   approvals round then releases the parked ones (watch `follow_up_release`: released / left) and they send at 5 a round. **Root cause

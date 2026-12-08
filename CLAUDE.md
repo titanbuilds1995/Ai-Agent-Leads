@@ -923,6 +923,10 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-08 ~7:30am ET: morning check only. Reports: Dec 7 came 10:16am, Dec 4 came late; **none on Dec 5, Dec 6 or Dec 8 yet**.
+  Dec 7: Raquel's pass note and Belinda's first email went out, about 25 follow-ups went. Javier, Monica ("we didn't receive an offer"),
+  Lisayly and Marilina answered; reply reading tagged two of them "gave a number" when neither did. Cron's Claude login was still refused
+  at 5:07pm (Karla held). Needs Rodrigo cards posted. No code change.
 - 2026-12-07 ~4pm ET (Mac), RESUME HERE: **follow-up release is live** (e96a076 pulled, fast-forward; tests pass; `make claude-check`
   OK through the Mac's own login, the .env token is still refused 401). The 5-minute comments pass picked the code up first (3:43pm):
   `follow_up_release` released 21 / left 19; the approvals round a minute later: released 0 / left 19, 5 follow-ups sent, 16 approved

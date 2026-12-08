@@ -917,12 +917,26 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   moves the ones already parked to Approved once: text unchanged, card still in Needs Me, agent silent, house looked up again when the
   draft is older than today (not active / can't tell → left). Send-time guards (contact guard, claims, bulk, cap, window) still apply.
   This narrows "reader unreachable = not cleared" for the follow-up sequence only.
+- **Never ask or state what we can verify, like whether it is on the market (Rodrigo, 2026-12-08, James Miller / 400 W Perry St
+  Apt A, Lantana: "we told James Miller if his property was still active, and it was not … the emails that we send are serious
+  emails. We can not ask something we can verify like if it's on the market")**: his Dec 7 follow-up said "I see it's still active."
+  and the listing was not. Now no email asks or says the listing is still active / available / on the market / for sale
+  (`compose.VERIFY_RE` / `verify_problems()`, in `validate_email` and `validate_reply`, so first emails, rewrites, replies,
+  follow-ups). Follow-ups read "I sent you an email a while back about <street> and I'm following up." + one question; this
+  supersedes the "I see it's still active." sentence of 2026-11-30. Drafts already on cards lose that sentence at send time
+  (`approvals`). The listing lookup (`board_clean.homeharvest_record`) no longer takes the first search result when the id does not
+  match: only a record at the same address counts, otherwise "can't tell" (the follow-up waits). Not confirmed: WHY the Dec 7 lookup
+  said active (needs the Mac). Not built: a fresh lookup at the moment of sending (the check is the morning the draft is written).
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
 - (none)
 
 ## Current status
+- 2026-12-08 ~1pm ET, RESUME HERE: **no email asks or says "still active / on the market" any more** (Decisions → Never ask or state
+  what we can verify). 3 tests; suite passes except the same 3 + test_webhook. NOT live until the Mac pulls
+  `claude/gifted-pascal-r9ropq`. Watch: follow-ups counted "unknown" going up (the stricter lookup), and on the Mac find why 400 W
+  Perry St Apt A read as active on Dec 7 (`follow_up_checks`, a `homeharvest_lookup` on that house).
 - 2026-12-08 ~7:30am ET: morning check only. Reports: Dec 7 came 10:16am, Dec 4 came late; **none on Dec 5, Dec 6 or Dec 8 yet**.
   Dec 7: Raquel's pass note and Belinda's first email went out, about 25 follow-ups went. Javier, Monica ("we didn't receive an offer"),
   Lisayly and Marilina answered; reply reading tagged two of them "gave a number" when neither did. Cron's Claude login was still refused

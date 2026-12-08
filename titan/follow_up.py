@@ -39,8 +39,10 @@ Rules (Rodrigo's, all hard):
 - This is follow-up {step} of 3 to an agent who has not answered anything yet. {step_note}
 - NEVER say when an earlier email went out (Rodrigo, 2026-11-30): no date, no weekday, no "last week", "the other day",
   "a few weeks ago", "N days ago". The only wording allowed is "a while back": "I sent you an email a while back about <street>
-  and I'm following up. I see it's still active." The house was checked today and is still for sale, so you may say you see it is
-  still active.
+  and I'm following up."
+- NEVER ask or say whether the listing is still active / available / on the market / for sale (Rodrigo, 2026-12-08). That is
+  something we look up ourselves; asking it, or saying it and being wrong, makes the email look unserious. Ask only what the
+  listing cannot tell us.
 - Never repeat or summarize an earlier email, never say "bumping this" or "circling back".
 - ONE easy question only, and never one already asked in the first email or an earlier follow-up (they are in the input).
 - NO price, number, range, percentage, "offer" or dollar figure. Never say we are the buyer or investors ("we buy", "we're
@@ -57,10 +59,10 @@ Rules (Rodrigo's, all hard):
 Return JSON: body (the follow-up, signature included)."""
 
 STEP_NOTES = {
-    1: 'Charles with Titan Realty Investments, you sent an email a while back about the house (name the street), you are following up '
-       'and you see it is still active. Then the question: is the seller still open to a conversation on it (or another easy one).',
-    2: 'Charles again with Titan Realty Investments: you sent an email a while back about the house (name the street), you are '
-       'following up and you see it is still active. A different easy question from every earlier email, about '
+    1: 'Charles with Titan Realty Investments, you sent an email a while back about the house (name the street), and you are following up. '
+       'Then the question: is the seller still open to a conversation on it (or another easy one).',
+    2: 'Charles again with Titan Realty Investments: you sent an email a while back about the house (name the street), and you are '
+       'following up. A different easy question from every earlier email, about '
        'something the photos cannot show (is the seller living there or is it vacant, is there a reason it has sat), never a call '
        'if an earlier email already asked for one.',
     3: 'The last note (say it is the last one from you on this house, plainly, no guilt). Leave the door open: if the seller\'s plans '
@@ -70,18 +72,18 @@ STEP_NOTES = {
 
 SEQ_TEMPLATES = {
     2: ["Good morning {first},\n\nCharles again with Titan Realty Investments. I sent you an email {when} about {street} and I'm "
-        "following up. I see it's still active.\n\n"
+        "following up.\n\n"
         "Is the seller still living in the house, or is it vacant right now?"],
     3: ["Good morning {first},\n\nThis is my last note on {street}. If the seller's plans change, we would still like a look, "
         "and the same goes for anything else you have listed in {city}.\n\nIs it worth me checking back with you in a few weeks?"],
 }
 
 TEMPLATES = [
-    "Good morning {first},\n\nCharles with Titan Realty Investments. I sent you an email {when} about {street} and I'm following up. I see it's still active.\n\n"
+    "Good morning {first},\n\nCharles with Titan Realty Investments. I sent you an email {when} about {street} and I'm following up.\n\n"
     "Is the seller still open to a conversation on it?",
-    "Good morning {first},\n\nCharles with Titan Realty Investments. I sent you an email {when} about {street} and I'm following up. I see it's still active.\n\n"
+    "Good morning {first},\n\nCharles with Titan Realty Investments. I sent you an email {when} about {street} and I'm following up.\n\n"
     "Is the seller willing to negotiate on price, or are they holding firm for now?",
-    "Good morning {first},\n\nCharles with Titan Realty Investments. I sent you an email {when} about {street} and I'm following up. I see it's still active.\n\n"
+    "Good morning {first},\n\nCharles with Titan Realty Investments. I sent you an email {when} about {street} and I'm following up.\n\n"
     "Is there a good time this week for a quick call about it?",
 ]
 
@@ -318,9 +320,10 @@ def _case(agent: dict[str, Any], props: list[dict[str, Any]], row: dict[str, Any
             "instruction": ("Rodrigo asked for a short follow-up sequence (three emails over about two weeks) to listing agents who never "
                             "answered, only while the house is still for sale. Check that this follow-up does not repeat a question already "
                             "asked above, does not claim anything we cannot know, and fits where the thread stands. His wording for every "
-                            "follow-up is 'I sent you an email a while back about <street> and I'm following up. I see it's still "
-                            "active.': never object to 'a while back' or to 'following up', and it must never give a date or say "
-                            "when an earlier email went.")}
+                            "follow-up is 'I sent you an email a while back about <street> and I'm following up.': never object to "
+                            "'a while back' or to 'following up', and it must never give a date or say when an earlier email went. "
+                            "It must never ask or state whether the listing is still active / available / on the market: we "
+                            "verify that ourselves (Rodrigo, 2026-12-08).")}
 
 
 def _check_status(conn, props_full: list[dict[str, Any]], lookup) -> tuple[str, list[tuple[dict[str, Any], str]]]:

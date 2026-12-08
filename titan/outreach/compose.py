@@ -124,6 +124,25 @@ HUMAN_RE = re.compile(
     r"\bit comes down to (price|the price|the seller'?s number)\b|\bstart(s)? listening\b", re.I)
 
 
+# Rodrigo, 2026-12-08 (James Miller, 400 W Perry St: the follow-up said "I see it's still active" and it was not): "the emails that
+# we send are serious emails. We can not ask something we can verify like if it's on the market". Whether a listing is active is
+# ours to look up, never to ask and never to state. Checked on first emails, rewrites, replies, follow-ups.
+_ON_MKT = r"(active|available|on the market|for sale|listed|up for sale)"
+VERIFY_RE = re.compile(
+    r"\bstill " + _ON_MKT + r"\b|"
+    r"\b(is|are|was) (it|this|that|this one|that one|the (house|home|property|listing|place|unit|duplex|building)|they) (currently |even |really )?"
+    + _ON_MKT + r"\b|"
+    r"\b(i|we) (see|saw|noticed|can see) (that )?(it|the (house|home|property|listing))('s| is) (currently |now )?" + _ON_MKT + r"\b", re.I)
+
+
+def verify_problems(body: str) -> list[str]:
+    m = VERIFY_RE.search(body.split("\n\nBest")[0])
+    if not m:
+        return []
+    return [f"asks or states whether the listing is on the market ('{m.group(0)}'). Rodrigo 2026-12-08: never ask or say that it is "
+            "still active / available / for sale; we verify that ourselves. Ask what the listing cannot tell us"]
+
+
 def human_problems(body: str) -> list[str]:
     """Wording a person would not say out loud (HUMAN_RE). Checked everywhere Charles writes to an agent."""
     m = HUMAN_RE.search(body.split("\n\nBest")[0])
@@ -392,7 +411,7 @@ EMAIL_TEMPLATES: dict[str, list[tuple[str, str]]] = {
          "Hey {first}, I saw the price has come down since it was listed. Do you think the seller would negotiate further "
          "if a serious offer came in? And how soon do they want to close?{near_ask}\n\n{sign}"),
         ("{street_name}",
-         "{first}, I saw it's had a price reduction and it's still on the market. Do you know what has held it back? "
+         "{first}, I saw it's had a price reduction since it was listed. Do you know what has held it back? "
          "And is the seller willing to negotiate on price?{near_ask}\n\n{sign}"),
     ],
     "sitting": [   # long DOM, no cuts: why is it sitting? (§6)
@@ -663,6 +682,7 @@ def validate_email(subject: str, body: str, props: list[dict[str, Any]]) -> list
     if PERSONAL_RE.search(body):
         problems.append("personal framing of criteria (voice protocol: 'we' for what we look for)")
     problems += photo_rule_problems(body, props)
+    problems += verify_problems(body)      # Rodrigo, 2026-12-08: never ask / state that it is still on the market
     problems += tone_problems(body)
     problems += human_problems(body)
     problems += copy_problems(body, props)

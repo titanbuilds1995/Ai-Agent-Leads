@@ -88,6 +88,17 @@ def test_homeharvest_lookup_uses_the_address_search():
     assert seen["loc"] == "1 Main St, Miami, FL 33101" and "listing_type" not in seen["kw"]
 
 
+def test_lookup_never_takes_a_neighbour_for_the_house():
+    """2026-12-08 (James Miller): no id match and no record at the same address = can't tell, never 'active'."""
+    rec = lambda line, status, pid="1": {"property_id": pid, "status": status, "location": {"address": {"line": line}}}
+    p = {"street": "400 W Perry St Apt A", "city": "Lantana", "state": "FL", "zip": "33462", "source_id": "77"}
+    fn = lambda rows: board_clean.homeharvest_lookup(_Cfg(), scrape=lambda loc, **kw: rows)(p)
+    assert fn([rec("402 W Perry St", "for_sale")]) is None
+    assert fn([rec("400 W Perry St Apt B", "for_sale")]) is None
+    assert fn([rec("402 W Perry St", "for_sale"), rec("400 West Perry Street #A", "off_market")]) == "off_market"
+    assert fn([rec("9 Other Rd", "sold", pid="77")]) == "sold"
+
+
 class _Cfg:
     def get(self, key, default=None):
         return default

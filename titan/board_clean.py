@@ -74,8 +74,28 @@ def homeharvest_record(cfg: Any, scrape=None) -> Callable[[dict[str, Any]], "dic
             return None
         sid = str(p.get("source_id") or "")
         same = [r for r in recs if sid and sid in (str(r.get("property_id")), str(r.get("listing_id")))]
-        return (same or recs)[0]
+        if same:
+            return same[0]
+        # No id match: only a record at the SAME address counts (2026-12-08, James Miller / 400 W Perry St Apt A: a follow-up went
+        # out to a listing that was no longer active). The first search result can be a neighbour or another unit; that is
+        # "can't tell", never "active".
+        ours = _addr_key(p.get("street"))
+        near = [r for r in recs if ours and _addr_key((((r.get("location") or {}).get("address") or {}).get("line"))) == ours]
+        return near[0] if near else None
     return fn
+
+
+_ADDR_WORDS = {"street": "st", "avenue": "ave", "drive": "dr", "road": "rd", "court": "ct", "lane": "ln", "place": "pl", "terrace": "ter",
+               "boulevard": "blvd", "circle": "cir", "highway": "hwy", "north": "n", "south": "s", "east": "e", "west": "w",
+               "northwest": "nw", "northeast": "ne", "southwest": "sw", "southeast": "se", "apartment": "apt", "unit": "apt", "ste": "apt",
+               "suite": "apt"}
+
+
+def _addr_key(line: Any) -> str:
+    """'400 West Perry Street #A' and '400 W Perry St Apt A' → the same key."""
+    import re
+    toks = re.findall(r"[a-z0-9]+", str(line or "").lower().replace("#", " apt "))
+    return " ".join(_ADDR_WORDS.get(t, t) for t in toks)
 
 
 def _props(conn, row: dict[str, Any]) -> list[dict[str, Any]]:

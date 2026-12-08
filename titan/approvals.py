@@ -1125,6 +1125,9 @@ def send_approved(conn, cfg: Any, asana: Asana, gmail, now: datetime | None = No
             if not card["subject"].lower().startswith("re:"):
                 card["subject"] = answers.answer_subject(row, _props_for(conn, row))
             card["reply_to"] = True
+            # Rodrigo, 2026-12-08 (James Miller): follow-ups drafted before that day still carry "I see it's still active."; the
+            # sentence comes off on the way out (we never state what we looked up, and the lookup was wrong once)
+            card["body"] = re.sub(r"[ \t]*\bI see (?:that )?it(?:'s|’s| is) still active\.", "", card["body"])
         if db.is_dnc(conn, agent_id=row["agent_id"], email=card["to"]):
             asana.comment(t["gid"], "Not sent: this agent asked not to be contacted.")
             asana.move(t["gid"], a["skip"])

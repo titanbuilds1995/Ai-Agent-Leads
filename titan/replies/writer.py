@@ -62,12 +62,13 @@ Return JSON: read (one line: what the agent told us and what we still need to le
 
 
 def validate_reply(body: str, props: list[dict[str, Any]] | None = None) -> list[str]:
-    from ..outreach.compose import BUYER_RE, DASH_RE, HTML_RE, NO_NUMBERS_RE, PERSONAL_RE, URL_RE, human_problems, photo_rule_problems, tone_problems
+    from ..outreach.compose import BUYER_RE, DASH_RE, HTML_RE, NO_NUMBERS_RE, PERSONAL_RE, URL_RE, human_problems, photo_rule_problems, tone_problems, verify_problems
     problems = []
     text = body.split("\n\nBest")[0]
     if props:
         problems += photo_rule_problems(body, props)      # Rodrigo, 2026-10-27: the photos show the work; don't ask about it
     problems += tone_problems(body)
+    problems += verify_problems(body)     # Rodrigo, 2026-12-08: never ask / state that it is still on the market
     problems += human_problems(body)      # Rodrigo, 2026-11-18: say it like a person would (docs/style/HUMAN_EMAIL.md)
     words = len(text.split())
     if words < 15 or words > 140:

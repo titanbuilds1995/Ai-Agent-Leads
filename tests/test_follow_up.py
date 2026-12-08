@@ -1,3 +1,4 @@
+import re
 """Rodrigo, 2026-11-02: a "Good morning" second email to every agent who never answered the first one."""
 from datetime import datetime, timedelta, timezone
 
@@ -70,8 +71,11 @@ def test_approve_flag_puts_cards_in_approved(loaded, cfg, tmp_path, monkeypatch)
 def test_validator_and_claude_path(cfg):
     props = [{"street": "671 SW 10th St", "city": "Florida City", "photos_count": 19}]
     sig = signature(cfg)
-    good = "Good morning Veronica,\n\nCharles with Titan Realty Investments. I sent you an email a while back about SW 10th St and I'm following up. I see it's still active.\n\nIs the seller still open to a conversation on it?\n\n" + sig
+    good = "Good morning Veronica,\n\nCharles with Titan Realty Investments. I sent you an email a while back about SW 10th St and I'm following up.\n\nIs the seller still open to a conversation on it?\n\n" + sig
     assert validate_follow_up(good, props) == []
+    # Rodrigo, 2026-12-08 (James Miller): never state or ask what we can verify ourselves
+    assert validate_follow_up(good.replace("following up.", "following up. I see it's still active."), props)
+    assert validate_follow_up(good.replace("Is the seller still open to a conversation on it?", "Is the house still available?"), props)
     assert validate_follow_up("Hey Veronica,\n\nJust following up on SW 10th St. We could do $200k.\n\n" + sig, props)
     assert validate_follow_up(good.replace("open to a conversation on it", "flexible, and how much work does it need"), props)
 
@@ -362,3 +366,14 @@ def test_template_follow_up_goes_on_its_own_when_the_reader_is_unreachable_and_p
     gid = out["cards"][0]["card"]
     loaded.execute("UPDATE outreach SET answer_draft=answer_draft || ' my edit' WHERE asana_task_id=?", (gid,))
     assert release_waiting(loaded, cfg, asana)["released"] == 0 and asana.where[gid] == nm
+
+
+def test_old_drafts_lose_the_still_active_sentence_on_the_way_out(loaded, cfg, tmp_path, monkeypatch):
+    """Rodrigo, 2026-12-08 (James Miller): a follow-up drafted earlier with "I see it's still active." never sends that sentence."""
+    import inspect
+    from titan import approvals
+    src = inspect.getsource(approvals)
+    m = re.search(r're\.sub\(r"(.+?)", "", card\["body"\]\)', src)
+    body = "Good morning James,\n\nCharles again with Titan Realty Investments. I sent you an email a while back about 400 W Perry St and I'm following up. I see it's still active.\n\nIs it vacant right now?"
+    out = re.sub(m.group(1), "", body)
+    assert "still active" not in out and "following up.\n\nIs it vacant" in out

@@ -91,6 +91,23 @@ The email that set this rule opened "I'm reaching out about your listing" to an 
 - Never "I'm reaching out", "would like to submit", "contingent on a satisfactory review", "please find".
 - If they already wrote to us, the email answers them. It never reads like a first contact.
 
+### Offers: say the thing (Rodrigo, 2026-12-09: offers still sounded robotic, with cues like "to say it plainly")
+
+A person says the thing. A machine first announces that it is about to say it. In an offer Charles never writes:
+
+- a sentence about how direct or honest he is being: "to say it plainly", "to put it simply", "to be honest", "to be transparent",
+  "I want to be upfront", "frankly", "candidly", "the reality is", "the bottom line is", "I'll get straight to the point";
+- letter phrases: "I hope this finds you well", "please don't hesitate", "at your earliest convenience", "thank you for your time
+  and consideration", "I look forward to hearing from you", "rest assured", "kindly", "touch base", "circle back", "moving forward";
+- sales talk about the offer: "a fair offer", "a strong offer", "a competitive offer", "we believe this offer", "win-win";
+- connecting filler: "that said", "with that in mind", "it's worth noting", "as you know", "as mentioned".
+
+Before: "To say it plainly, our offer is below the asking price. That said, we believe this is a fair offer."
+After: "I know that is under the asking price. Two similar homes nearby sold for $300,000 and $330,000, and this one needs a full rehab."
+
+Code: `verdict.STOCK_RE` / `stock_phrases()` inside `offer_problems`. A draft with one of these is refused and goes back to the
+writer with the phrase named (3 tries), then the fixed wording is used. A phrase Rodrigo used himself in his comment is his and stays.
+
 After:
 
     Hi Denise,

@@ -965,6 +965,15 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   off that way is picked up only when it is under 3 days old (`STRANDED_DAYS`), so an old "send it" does not wake up. Not changed: the
   offer writer is still told to ignore the parts of a comment that are not about the email; a comment is still acted on at the next
   5-minute pass, so a thought split over two comments minutes apart can be handled in two halves (a short wait is not built).
+- **Offers say the thing, no stock phrases (Rodrigo, 2026-12-09: offer emails still sounded robotic, with cues like "to say it
+  plainly")**: the offer writer's own instruction said "say plainly that it is under the asking price", and the model echoed it. The
+  prompt (`verdict.OFFER_SYSTEM`) now asks for the fact itself, the way he would say it on the phone, and names what never appears.
+  `verdict.STOCK_RE` / `stock_phrases()` inside `offer_problems` refuse a draft that announces itself ("to say it plainly", "to be
+  honest", "to be transparent", "frankly", "the reality is"), uses letter phrases ("I hope this finds you well", "don't hesitate",
+  "look forward to hearing from you"), sells the offer ("a fair offer", "we believe this offer") or filler ("that said"). The refused
+  draft goes back to the writer WITH the reasons (3 tries; it used to get the same prompt twice), then the fixed wording. A phrase he
+  used himself in his comment stays. Offers only: first emails, replies and follow-ups keep their own checks (`compose.py`). Rule
+  and before / after: `docs/style/HUMAN_EMAIL.md` → "Offers: say the thing".
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
@@ -989,6 +998,11 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   except the same 3 + test_webhook. Committed on `claude/project-thread-ycuid4`; NOT live until it is pushed, merged into the default
   branch and the Mac pulls. Watch the first rewrite from a long comment on a lead card (every point in it), and any card whose
   recent comment sat before a 📩 / 📤 line: it is read at the first pass after the pull.
+- 2026-12-09 ~4:30pm ET, RESUME HERE: **offer emails: stock-phrase filter + rewritten writer prompt** (Decisions → Offers say the
+  thing). 1 test; suite passes except the same 3 + test_webhook. NOT tried with the live writer (no Claude in the cloud): the first
+  real one is his next "numbers" / "offer N" comment after the Mac pulls `claude/project-thread-rx0fir` (or its PR is merged). Watch
+  `logs/` for "offer email for … rejected" (which phrase) and how often an offer card says it was written by the template. Offers
+  already drafted on cards are not rewritten.
 - 2026-12-09 ~3pm ET (Mac), RESUME HERE: Rodrigo saw no new leads on the board; cause was the photo gate (below). He did NOT add
   API credit (`make doctor`: Anthropic key "credit balance too low"). On his word the **photo gate and the daily photo check are OFF**
   (Decisions → Photo gate OFF). Ran `run-daily --steps outreach` by hand (paid key blanked, writer on the plan): new first-email cards

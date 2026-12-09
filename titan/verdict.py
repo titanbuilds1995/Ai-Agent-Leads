@@ -538,7 +538,49 @@ def robot_cues(body: str) -> list[str]:
     para = re.sub(r"(?m)^\s*(?:[-•*].*|Our offer:.*|Hey .*|Hi .*)$", "", text)
     if re.search(r"\w: [A-Za-z]", para):
         out.append("a sentence with a colon in it")
+    out += [c for c in stock_phrases(body) if c.lower() not in out]
     return out
+
+
+# Rodrigo, 2026-12-09: offers still "sound robotic", with cues like "to say it plainly". A person says the thing; these are the
+# phrases that announce it, the letter formulas and the sales talk. Checked on every drafted offer (`offer_problems`); the
+# writer gets the phrase back on its retry. docs/style/HUMAN_EMAIL.md -> "Offers: say the thing".
+STOCK_RE = re.compile(
+    # announcing what you are about to say / how honest you are being
+    r"\bto (?:say|put|state) (?:it|this|that) (?:\w+ )?(?:plainly|simply|bluntly|directly|honestly|frankly|candidly|clearly|mildly|another way)\b|"
+    r"\b(?:plainly|simply|bluntly|frankly|honestly) (?:put|speaking|stated|said)\b|\bput (?:plainly|simply|bluntly)\b|"
+    r"\bto be (?:\w+ )?(?:honest|frank|candid|clear|transparent|upfront|up front|direct|straight|blunt|fair)\b|"
+    r"\b(?:I|we)(?:'ll| will| want(?:ed)? to|'d like to| would like to) be (?:\w+ )?(?:honest|frank|candid|clear|transparent|upfront|up front|direct|"
+    r"straight|straightforward|blunt)\b|\bin (?:the interest of|full) transparency\b|\bfull disclosure\b|\btranspar\w+\b|"
+    r"\b(?:frankly|candidly|admittedly|truthfully|honestly|plainly)\b|"
+    r"\bstraight to (?:it|the point)\b|\bcut to the chase\b|\bbeat(?:ing)? around the bush\b|\bwithout further ado\b|"
+    r"\bthe (?:reality|truth|fact|bottom line|short version|long and short) (?:of (?:it|the matter) )?is\b|\bhere'?s the thing\b|"
+    r"\blong story short\b|\bin short\b|\bat the end of the day\b|\bneedless to say\b|\bit goes without saying\b|"
+    # letter formulas
+    r"\bI hope (?:this|you|all)\b[^.\n]{0,40}\b(?:finds you|are (?:doing )?well|is well)\b|\bI trust (?:this|you)\b|"
+    r"\b(?:please )?(?:do not|don'?t) hesitate\b|\bfeel free to reach out\b|\bat your (?:earliest )?convenience\b|"
+    r"\bthank you for your (?:time|consideration)\b|\b(?:I|we) look forward to (?:hearing|your)\b|\brest assured\b|\bkindly\b|"
+    r"\btouch(?:ing)? base\b|\bcircl(?:e|ing) back\b|\b(?:moving|going) forward\b|\bas (?:you know|mentioned|previously (?:discussed|noted)|per)\b|"
+    r"\bI wanted to (?:reach out|take a moment)\b|\bI am writing to\b|\bplease be advised\b|\bfor your (?:review|consideration)\b|"
+    # connecting filler
+    r"\bthat (?:being )?said\b|\bwith that (?:in mind|said)\b|\bhaving said that\b|\bit(?:'s| is) (?:worth|important to) (?:noting|note|mentioning)\b|"
+    # selling the offer
+    r"\b(?:a |an |our )?(?:very |more than )?(?:fair|strong|solid|competitive|compelling|attractive|generous|reasonable)(?: and \w+)? offer\b|"
+    r"\b(?:we|I) (?:believe|feel|think|are confident)(?: that)? (?:this|our|the) (?:offer|number|price)\b|\bthis offer (?:represents|reflects)\b|"
+    r"\bwin[- ]win\b|\bmutually beneficial\b|\bsmooth(?: and \w+)? (?:transaction|closing|process)\b|\bhassle[- ]free\b|\bseamless\b", re.I)
+
+
+def stock_phrases(body: str, his_words: str | None = None) -> list[str]:
+    """The stock phrases in OUR words that make an offer read like a machine wrote it (signature left out). Empty = none.
+    A phrase Rodrigo himself used in the comment that asked for the offer (`his_words`) is his wording and is left alone."""
+    text = (body or "").split("\n\nBest regards")[0]
+    his = " ".join((his_words or "").lower().split())
+    seen: list[str] = []
+    for m in STOCK_RE.finditer(text):
+        w = " ".join(m.group(0).split())
+        if w.lower() not in [x.lower() for x in seen] and w.lower() not in his:
+            seen.append(w)
+    return seen
 
 
 def offer_problems(body: str, price: int, list_price: int | None) -> list[str]:

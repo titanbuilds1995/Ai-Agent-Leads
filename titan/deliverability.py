@@ -54,6 +54,31 @@ class BulkContent(Exception):
         self.reasons = reasons
 
 
+class DeadAddress(Exception):
+    """Raised by GmailClient.send: an earlier email to this address bounced. Never sent again, no override (Rodrigo, 2026-12-09:
+    "we should not be emailing people a second time if the first time their emails bounce")."""
+
+    def __init__(self, address: str):
+        super().__init__(f"{address} bounced before")
+        self.address = address
+
+
+BOUNCE_QUERY = '(from:mailer-daemon OR from:postmaster OR subject:"Delivery Status Notification" OR subject:"Undeliverable")'
+
+
+def bounced_before(gmail: Any, address: str) -> bool:
+    """True when the mailbox holds a bounce notice naming this address (any time). The mailbox, not the database, decides: a bounce
+    the reply check missed (Erik Granda, Dec 3, never marked) still counts. Gmail trouble is not a reason to stop: False."""
+    a = (address or "").strip().lower()
+    if "@" not in a:
+        return False
+    try:
+        return bool(gmail.search_refs(f'{BOUNCE_QUERY} "{a}"', max_results=1))
+    except Exception as e:  # noqa: BLE001
+        log.warning("bounce check for %s failed: %s", a, e)
+        return False
+
+
 def bulk_markers(subject: str, body: str, html: str | None = None, headers: dict[str, str] | None = None,
                  attachments: list[dict[str, Any]] | None = None) -> list[str]:
     """Everything in this message that makes a mailbox provider file it as bulk / marketing. Empty list = reads as a personal email."""

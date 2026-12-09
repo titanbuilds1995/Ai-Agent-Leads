@@ -109,3 +109,26 @@ def test_verify_list_splits_clean_dead_unknown():
     assert set(dead) == {"gone@yahoo.com", "fpages1@worldnet.att.net", "bad address", "x@nomail.example", "known@dead.com"}
     assert "bounced before" in dead["known@dead.com"]
     assert {x["email"] for x in r["unknown"]} == {"maybe@cox.net", "info@brokerage.com"}
+
+
+def test_an_address_that_bounced_once_is_never_written_again():
+    # Rodrigo, 2026-12-09: Erik Granda's first email bounced Dec 3 and a card reply went to the same dead address Dec 7
+    from titan.deliverability import DeadAddress, bounced_before
+    from titan.outreach import gmail_client as gc
+    from titan.outreach.gmail_client import GmailClient
+    g = GmailClient.__new__(GmailClient)
+    g.sender, g.sender_name = "charles@titanrealtyinvestments.com", "Charles Grant"
+    queries = []
+    g.search_refs = lambda q, max_results=500: (queries.append(q) or ([{"id": "b1"}] if "erik.granda@redfin.com" in q else []))
+    assert bounced_before(g, "Erik.Granda@redfin.com") and not bounced_before(g, "jane@kw.com")
+    with pytest.raises(DeadAddress):
+        g.send("erik.granda@redfin.com", "Re: 1 Main St", "Hey Erik,\n\nFollowing up on 1 Main St.\n\nCharles")
+    gc.retry = lambda fn, **kw: fn()
+    g.svc = type("S", (), {"users": lambda self: type("U", (), {"messages": lambda self: type("M", (), {
+        "send": lambda self, userId, body: type("E", (), {"execute": lambda self: {"id": "m2", "threadId": "t2"}})()})()})()})()
+    assert g.send("jane@kw.com", "Re: 2 Main St", "Hey Jane,\n\nIs the seller flexible?\n\nCharles")["message_id"] == "m2"
+    # a mailbox we cannot search never blocks a send
+    def boom(q, max_results=500):
+        raise RuntimeError("quota")
+    g.search_refs = boom
+    assert bounced_before(g, "jane@kw.com") is False

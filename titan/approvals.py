@@ -1138,7 +1138,7 @@ def send_approved(conn, cfg: Any, asana: Asana, gmail, now: datetime | None = No
             res["stopped"] += 1
             continue
         from .contact_guard import ContactHold, already_warned, confirmed_after_hold, warning
-        from .deliverability import BulkContent
+        from .deliverability import BulkContent, DeadAddress
         try:
             cmts_now = asana.comments(t["gid"]) if card.get("reply_to") else []
         except Exception:  # noqa: BLE001
@@ -1171,6 +1171,14 @@ def send_approved(conn, cfg: Any, asana: Asana, gmail, now: datetime | None = No
                                     f"({'; '.join(b.reasons)}). Rewrite it as a plain personal email and approve again.")
             asana.move(t["gid"], nm)
             res["stopped"] = res.get("stopped", 0) + 1
+            continue
+        except DeadAddress as d:  # 2026-12-09: this address bounced before. Never written again; he calls or finds a new email
+            with db.tx(conn):
+                conn.execute("UPDATE agents SET email_confidence='bounced', updated_at=? WHERE lower(email)=?", (db.iso(), d.address.lower()))
+            asana.comment(t["gid"], f"**STOPPED, not sent: an earlier email to {d.address} bounced, so this address is dead.** "
+                                    "Call the agent (Phone field) or put a new email address on the card's To: line and approve again.")
+            asana.move(t["gid"], nm)
+            res["dead_address"] = res.get("dead_address", 0) + 1
             continue
         except Exception as e:  # noqa: BLE001
             res["errors"] += 1

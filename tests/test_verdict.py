@@ -276,3 +276,43 @@ def test_offer_on_an_unsent_card_is_never_rewritten_from_a_note():
     out = approvals.route_comment(None, Cfg(), asana, {"gid": "g1"}, "NR", card, note, n, "NR", {}, llm=Reader())
     assert out is True and n.get("offer_kept") == 1
     assert "unchanged" in asana.comments[0] and asana.moves == ["NM"]
+
+
+def test_an_offer_with_a_stock_phrase_is_refused_and_rewritten(cfg):
+    """Rodrigo, 2026-12-09: offers still sounded robotic, with cues like "to say it plainly". The checks name the phrase, the
+    writer gets it back with the refused draft, and the email on the card has none."""
+    robotic = OFFER_BODY.replace("I know that is under the asking price.", "To say it plainly, this is under the asking price.")
+    assert verdict.stock_phrases(robotic) == ["To say it plainly"]
+    assert any("To say it plainly" in x for x in verdict.offer_problems(robotic, 255000, 300000))
+    for bad in ("To be completely transparent, the number is low.", "I want to be upfront about the price.", "Frankly, it needs work.",
+                "We believe this offer is right.", "It is a fair and competitive offer.", "That said, we can move fast.",
+                "Please don't hesitate to call.", "I hope this email finds you well.", "I look forward to hearing from you.",
+                "The reality is that it needs a roof.", "Simply put, it needs everything.", "Thank you for your time and consideration."):
+        assert verdict.stock_phrases(bad), bad
+    for fine in (OFFER_BODY, "I know that is a good bit under where the seller is.", "Two homes nearby sold for $300,000.",
+                 "Let me know what the seller thinks. I am happy to get on a call if that is easier.",
+                 "It reflects what similar properties nearby have sold for and the work this one needs."):
+        assert not verdict.stock_phrases(fine), fine
+    assert not verdict.stock_phrases("To be honest we like the house.", his_words="tell her to be honest we like the house")    # his wording stays
+
+    class Writer:
+        available = True
+
+        def __init__(self, bodies):
+            self.bodies, self.users = list(bodies), []
+
+        def structured(self, purpose, system, user, schema, max_tokens=1024):
+            assert purpose == "offer_email" and "to say it plainly" in system          # the prompt names the cue as never
+            self.users.append(json.loads(user))
+            return {"subject": "Offer on 12 Test St", "body": self.bodies.pop(0)}
+
+    agent, p, v = {"name": "Richard Roe"}, {"street": "12 Test St", "city": "Miami", "list_price": 300000}, {"offer": 255000, "offer_reason": ""}
+    w = Writer([robotic, OFFER_BODY])
+    out = verdict.write_offer(cfg, w, agent, p, v, False)
+    assert out["writer"] == "claude" and out["body"] == OFFER_BODY
+    assert "rejected" not in w.users[0] and w.users[1]["rejected_draft"] == robotic
+    assert any("To say it plainly" in x for x in w.users[1]["rejected"])
+    stuck = verdict.write_offer(cfg, Writer([robotic] * 3), agent, p, v, False)                # never fixed: his fixed wording goes on
+    assert stuck["writer"] == "template" and not verdict.stock_phrases(stuck["body"])
+    t = verdict.template_offer(cfg, agent, p, {"offer": 255000, "offer_reason": "To be honest, it needs a full rehab."}, False)
+    assert not verdict.stock_phrases(t["body"])

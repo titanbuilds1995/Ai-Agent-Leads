@@ -264,6 +264,35 @@ def dns_report(domain: str, resolver: Callable[[str], list[str]] | None = None, 
 
 # --- 4. the circuit breaker --------------------------------------------------------------------------------------------------
 
+SOFT_BOUNCE_RE = re.compile(r"inbox (is )?full|mailbox (is )?full|over (its )?quota|getting too much mail|temporar", re.I)
+ADDR_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+
+
+def dead_addresses(gmail: Any, refs: list[dict[str, str]]) -> int:
+    """How many DIFFERENT addresses bounced for good (Rodrigo, 2026-12-09: 13 approved cards sat because one dead address counted twice
+    and an 'inbox full' counted as dead). A soft bounce (inbox full / over quota / temporary) is not counted; a notice whose text
+    cannot be read counts as one. Without a way to open the notices (tests, fakes): the plain count."""
+    if not hasattr(gmail, "svc"):
+        return len(refs)
+    seen: set[str] = set()
+    unknown = 0
+    for r in refs:
+        try:
+            snip = gmail.svc.users().messages().get(userId="me", id=r["id"], format="metadata", metadataHeaders=["Subject"]).execute().get("snippet", "")
+        except Exception:  # noqa: BLE001
+            unknown += 1
+            continue
+        if SOFT_BOUNCE_RE.search(snip):
+            continue
+        own = (getattr(gmail, "sender", "") or "").rpartition("@")[2].lower()
+        addrs = {a.lower() for a in ADDR_RE.findall(snip) if not (own and a.lower().endswith("@" + own)) and "mailer-daemon" not in a.lower()}
+        if addrs:
+            seen |= addrs
+        else:
+            unknown += 1
+    return len(seen) + unknown
+
+
 def bounce_breaker(gmail, cfg: Any, now: datetime | None = None) -> str | None:
     """Reason to stop sending (bounce rate over the last 7 days above the limit), or None. Cheap: two Gmail searches, no bodies."""
     d = (cfg.get("outreach.deliverability", {}) or {}) if hasattr(cfg, "get") else {}
@@ -275,10 +304,11 @@ def bounce_breaker(gmail, cfg: Any, now: datetime | None = None) -> str | None:
     since = ((now or now_utc()) - timedelta(days=days)).strftime("%Y/%m/%d")
     try:
         sent = len(gmail.search_refs(f"in:sent after:{since}", max_results=2000))
-        bounced = len(gmail.search_refs(f"(from:mailer-daemon OR from:postmaster OR subject:\"Delivery Status Notification\") after:{since}", max_results=2000))
+        refs = gmail.search_refs(f"(from:mailer-daemon OR from:postmaster OR subject:\"Delivery Status Notification\") after:{since}", max_results=2000)
     except Exception as e:  # noqa: BLE001 — Gmail trouble is not a reason to stop
         log.warning("deliverability breaker: could not count: %s", e)
         return None
+    bounced = dead_addresses(gmail, refs)
     if sent < min_sends or not sent:
         return None
     pct = 100.0 * bounced / sent

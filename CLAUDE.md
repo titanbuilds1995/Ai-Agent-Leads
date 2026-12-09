@@ -928,7 +928,9 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   address (`deliverability.bounced_before`, any date) and raises `DeadAddress` for an outside address: **no override**. The approvals
   send marks the agent `bounced`, posts one bold "STOPPED, not sent" comment (call them, or put a new address on the To: line) and
   moves the card to Needs Me. A Gmail search error never blocks a send. Swept on the Mac: 26 bounce notices, 18 dead addresses, only
-  Erik was unmarked (fixed by hand).
+  Erik was unmarked (fixed by hand). **Same day, his go-ahead ("I need it to work on the approved … cards")**: the bounce breaker
+  (`bounce_breaker`) counts DIFFERENT dead addresses (`dead_addresses`): the same address twice is one, a soft bounce (inbox full / over
+  quota / temporary) is not counted, a notice it cannot read counts as one. Limit still 5%. Dec 9: 3 of 95 → open.
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
@@ -941,7 +943,10 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   guard (Decisions → A bounced address is never written again; 1 test, suite passes). Breaker NOT changed (his call): left alone it
   clears Dec 11 when the Dec 3 bounces age out; counting distinct dead addresses (3%) would release the 13 now. Also: stopped the frozen
   5:30am run on his word (`kill 18707`), today's run-daily started 12:27pm ET; Asana answers **402 "Custom Fields are not available
-  for free users"** (the Called? / Offer sent? / Phone fields stop working: check the Asana plan).
+  for free users"** (the Called? / Offer sent? / Phone fields stop working: check the Asana plan). **Later:** he paid the Asana plan
+  (fields answer again); breaker now counts distinct dead addresses → OPEN, the 13 Approved cards send at 5 a round. **Needs Me card
+  work is still down: cron cannot use the Mac's Claude login** (keychain, "Not logged in" from cron while the same call works from
+  Terminal) and the .env token is dead (401). Fix = Rodrigo runs `make claude-login` in Terminal (browser opens, copy the token, Enter).
 - 2026-12-09 ~11:30am ET (Mac), RESUME HERE: pulled `claude/nifty-lamport-y7ahf5` (4807678, fast-forward). `make test` passes,
   `make doctor` 8 ok / 1 fail (Anthropic API: credit empty, known), `make claude-check` OK from Terminal. **First scrape has NOT run
   yet; two things block it:** (1) the 5:30am run-daily (old code, ingest still paused) has been frozen since ~7am on a network read

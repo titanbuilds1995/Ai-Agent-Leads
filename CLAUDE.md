@@ -139,8 +139,10 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - **Short sales are back IN (Rodrigo, 2026-12-09: "we might be able to work out on Short Sales … start inputting shortsales")**:
   `short_sale` is out of `market.exclude_flags`; they are kept, flagged and scored as distress like before. REO / bank-owned and
   auctions stay out. The 23 stored houses excluded only as short sales are reopened after the Dec 9 run; today's scrape had already
-  dropped the new ones, so they arrive with the next weekday scrape. Not built yet: short-sale wording for the first email / offer
-  (lender approval, longer close).
+  dropped the new ones, so they arrive with the next weekday scrape. **Cards say so, he writes the copy (same day: "just put the cards
+  there and mention that they are short sales and I will handle them on asana with what copy we say")**: card name starts
+  "🏚 SHORT SALE ·" and the description has a bold SHORT SALE line (`house_card.is_short_sale`: flag or remarks); autopilot never
+  moves them. The engine still drafts its usual first email under it; no short-sale wording is built.
 - **(short sales: superseded 2026-12-09) Never pursue REO / bank-owned or short sales** (Rodrigo, 2026-10-24): `market.exclude_flags` in config; filtered at ingest,
   and `exclude_flagged()` marks already-stored ones EXCLUDED (also `not_a_home`: boat slips, parking, storage, timeshares, lot rent) (no score, valuation or outreach) on every ingest/score run.
   Negations ("not a short sale or foreclosure") don't count; pre-foreclosure is NOT excluded.

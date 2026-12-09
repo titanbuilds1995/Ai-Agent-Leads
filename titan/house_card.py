@@ -70,10 +70,27 @@ def _beds(p: dict[str, Any]) -> str:
     return f"{b:g}bd " if isinstance(b, (int, float)) and b else ""
 
 
+SHORT_SALE_TAG = "SHORT SALE"
+
+
+def is_short_sale(p: dict[str, Any]) -> bool:
+    """Rodrigo, 2026-12-09: short sales are back in; their cards say so and he writes the copy on Asana."""
+    flags = p.get("status_flags") or []
+    if isinstance(flags, str):
+        try:
+            flags = json.loads(flags or "[]")
+        except ValueError:
+            flags = []
+    if "short_sale" in flags:
+        return True
+    from .ingest.normalize import detect_flags
+    return "short_sale" in detect_flags(f"{p.get('remarks') or ''} {p.get('listing_status') or ''}")
+
+
 def card_name(agent: dict[str, Any], props: list[dict[str, Any]]) -> str:
-    """Agent · 3bd House · City · $300k · 92 days (· 2 cuts) (· ⚡ fresh deal) (· +1 more)."""
+    """(🏚 SHORT SALE ·) Agent · 3bd House · City · $300k · 92 days (· 2 cuts) (· ⚡ fresh deal) (· +1 more)."""
     p = props[0] if props else {}
-    bits = [agent.get("name") or "Agent", f"{_beds(p)}{type_label(p)}", p.get("city") or p.get("street") or "?", short_money(p.get("list_price"))]
+    bits = ([f"🏚 {SHORT_SALE_TAG}"] if any(is_short_sale(x) for x in props or []) else []) + [agent.get("name") or "Agent", f"{_beds(p)}{type_label(p)}", p.get("city") or p.get("street") or "?", short_money(p.get("list_price"))]
     if p.get("days_on_market") is not None:
         bits.append(f"{p['days_on_market']} days")
     if p.get("price_cuts"):
@@ -227,6 +244,9 @@ def facts_html(props: list[dict[str, Any]], agent: dict[str, Any], analysis: dic
         url = p.get("listing_url") or ""
         out.append(f"<strong>{_e(type_label(p).upper())}{' · ' + _e(where) if where else ''}</strong>"
                    + (f" · <a href=\"{_e(url)}\">Listing</a>" if url else ""))
+        if is_short_sale(p):
+            out.append("<strong>🏚 SHORT SALE: needs the lender's approval. You write the copy on this card; the draft below is the "
+                       "engine's usual first email, not short-sale wording.</strong>")
         sub = " · ".join(x for x in (f"{p['county']} County" if p.get("county") else "", f"ZIP {p['zip']}" if p.get("zip") else "",
                                       LANE_LABEL.get(p.get("lane") or "", "")) if x)
         if sub:

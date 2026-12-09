@@ -72,3 +72,13 @@ def test_short_sales_are_kept_and_scored_not_excluded(loaded, cfg):
     loaded.execute("UPDATE properties SET remarks='Short sale, subject to lender approval. Needs work.', status_flags='[\"short_sale\"]' WHERE id=?", (pid,))
     run_scoring(loaded, cfg, None, force=True)
     assert loaded.execute("SELECT lead_status FROM properties WHERE id=?", (pid,)).fetchone()[0] != "EXCLUDED"
+
+
+def test_short_sale_cards_say_so():
+    from titan.house_card import card_name, facts_html, is_short_sale
+    ss = {"street": "1 NW 1st St", "city": "Miami", "list_price": 300000, "remarks": "Short sale, subject to lender approval.", "status_flags": "[]"}
+    plain = {"street": "2 NW 1st St", "city": "Miami", "list_price": 300000, "remarks": "Needs work. Not a short sale.", "status_flags": "[]"}
+    assert is_short_sale(ss) and not is_short_sale(plain) and is_short_sale({"status_flags": ["short_sale"]})
+    assert card_name({"name": "Jane"}, [ss]).startswith("🏚 SHORT SALE · Jane")
+    assert "SHORT SALE" not in card_name({"name": "Jane"}, [plain])
+    assert any("SHORT SALE" in line for line in facts_html([ss], {"name": "Jane"}))

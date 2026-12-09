@@ -319,6 +319,8 @@ def autopilot_tick(conn, cfg: Any, asana, now=None) -> dict[str, Any]:
         for t in asana.section_tasks(a["to_review"]):
             if is_control(t) or card_kind(t.get("notes") or "") != "first_touch":
                 continue
+            if "SHORT SALE" in (t.get("name") or ""):     # Rodrigo, 2026-12-09: he writes the copy for short sales himself
+                continue
             created = parse_iso(t.get("created_at"))
             if not created or (now - created).total_seconds() < veto_s:
                 continue

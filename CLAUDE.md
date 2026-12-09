@@ -179,7 +179,12 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   invalid). Comments allow no h1/h2/table/hr: use `<strong>` headings + `<ul>` lists and pin the snapshot. Approval-card `notes` stay
   plain text (the engine parses the EMAIL markers). **Always also pin the snapshot as a comment on the lead's OWN card on the
   Email Approvals board** (e.g. in Answered): that is where Rodrigo looks; a separate card alone was missed (Lise, 2026-10-26).
-- **New listings PAUSED for the agent-email strategy (Rodrigo, 2026-10-26):** "let me finish with what we have": `ingest.paused: true`
+- **New listings back ON (Rodrigo, 2026-12-09: "we stopped getting leads … let's go ahead and start again now")**: `ingest.paused: false`.
+  The Mac's 5:30am run-daily scrapes again (free HomeHarvest, Mac only), **Monday to Friday only** (same day: "we will do the run
+  daily, minus Sat/Sun"; cron `30 5 * * 1-5` in `cmd_install_cron`, needs `make install-cron` once on the Mac). Replies, approvals,
+  comments and the reports still run every day. The pause paragraph below is history; where older notes say
+  "new listings are still paused", that ended here.
+- **(history, ended 2026-12-09) New listings PAUSED for the agent-email strategy (Rodrigo, 2026-10-26):** "let me finish with what we have": `ingest.paused: true`
   in config.yaml; run-daily skips the scrape, everything else (score, value, enrich, outreach, approvals, replies) keeps working the
   stored listings. Turn back on only when Rodrigo says. **Offer log** (`titan/offers.py`, table `offers`): every sent email with an
   offer figure (reply card or approve-offer) is logged on the next approvals tick; status SENT/COUNTERED/ACCEPTED/UNDER_CONTRACT/
@@ -923,6 +928,11 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-09, RESUME HERE: **new listings switched back on** (`ingest.paused: false`; Decisions → New listings back ON). NOT live
+  until the Mac pulls `claude/nifty-lamport-y7ahf5`; then `make install-cron` once (run-daily is now Mon-Fri). First scrape = the next weekday 5:30am run, or `make run-daily` by hand. Watch the
+  first run: how many new listings come in (six weeks at once), stored houses now sold / pending, the size of the Fresh Leads batch,
+  template-written cards if the Mac's Claude login is down (expires Dec 18), and the photo check (API-only, no credit): with
+  `condition.gate_outreach` on, houses it cannot look at get no first email.
 - 2026-12-08 ~7:30am ET: morning check only. Reports: Dec 7 came 10:16am, Dec 4 came late; **none on Dec 5, Dec 6 or Dec 8 yet**.
   Dec 7: Raquel's pass note and Belinda's first email went out, about 25 follow-ups went. Javier, Monica ("we didn't receive an offer"),
   Lisayly and Marilina answered; reply reading tagged two of them "gave a number" when neither did. Cron's Claude login was still refused

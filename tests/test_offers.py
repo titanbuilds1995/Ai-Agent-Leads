@@ -44,6 +44,6 @@ def test_paused_ingest_scrapes_nothing(cfg, conn, monkeypatch, capsys):
     monkeypatch.setattr("titan.ingest.pipeline.ingest", lambda *a, **k: called.append(1) or {})
     monkeypatch.setattr(cli, "_open", lambda c: conn)
     monkeypatch.setattr("titan.dashboard_sync.sync", lambda *a, **k: {})
-    assert cfg.get("ingest.paused") is True
+    cfg["ingest"]["paused"] = True    # back on in config.yaml since 2026-12-09; the switch itself still has to work
     cli.cmd_run_daily(cfg, SimpleNamespace(steps="ingest", fixture=None, force=False, comps_fixture=None, offline=True))
     assert not called and "PAUSED" in capsys.readouterr().out

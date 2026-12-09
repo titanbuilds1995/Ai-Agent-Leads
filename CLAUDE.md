@@ -928,6 +928,11 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-09 ~12:30pm ET (cloud, board check only): **14 cards sit in Approved, nothing sent since Dec 7 3:44pm ET.** Oldest
+  approved Dec 8 11:37am ET, newest today 12:23pm; none has an engine comment (no 📤, no STOPPED / HOLD), so the approvals round is
+  not running or not reaching the send stage on the Mac (cause not confirmed from the cloud; the frozen run-daily PID 18707 is the
+  first suspect, see below). 10 of the 14 were dragged by Baby Carvajal. Pedro Hidalgo's and Alvaro Payeras's cards are lead cards
+  that may hold no NEXT EMAIL. Rodrigo also sees "Claude not reachable": Mac login (`make claude-login`), cron login still open.
 - 2026-12-09 ~11:30am ET (Mac), RESUME HERE: pulled `claude/nifty-lamport-y7ahf5` (4807678, fast-forward). `make test` passes,
   `make doctor` 8 ok / 1 fail (Anthropic API: credit empty, known), `make claude-check` OK from Terminal. **First scrape has NOT run
   yet; two things block it:** (1) the 5:30am run-daily (old code, ingest still paused) has been frozen since ~7am on a network read

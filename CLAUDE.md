@@ -969,6 +969,9 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   fast"), Needs Me, not sent; the Mac's database still has the old body for outreach #1476 (card text is what sends), picture is old.
   **Marilina Apfelbaum: Charles DID send her a $340,000 offer on Nov 30 2:44pm ET** (Cc in rodrigo@'s inbox, "Offer on 1021 NW 28th
   St"); Rodrigo believes none went. Her card holds a $390,000 draft that says it replaces the earlier one: his call how to word it.
+  **~5:30pm: Marilina's card rewritten by hand** as he asked on the card: $390,000, conversational, no "revised" / "replaces the
+  offer I sent you earlier" (card description + "Answer with: …" for the Mac). Needs Me, not sent. He was told again that the Nov 30
+  $340,000 offer did go out, so she will hold two prices with no explanation unless he adds a line.
   **Bennychris Elius** (3271 NW 173rd Ter, $420,000 offer, same "unchanged" bug): his "no broker fee for the buying side" is now a
   sixth bullet, wording conversational; card description edited AND posted as "Answer with: …" so the Mac's next comments pass makes it
   the NEXT EMAIL in its database too. Needs Me, not sent. Worded "the seller doesn't pay anything on the buying side", not his "they

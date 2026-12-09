@@ -956,6 +956,15 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   price, his changes, second-read, Needs Me; a writer failure leaves the offer as it is (never the template). A comment with a
   dollar figure that is not "offer N" still gets "unchanged" (Belinda's house notes). "no buying agent compensation" is a term bullet
   now. This narrows the 2026-11-24 / 12-02 "an offer draft is never rewritten from a general comment".
+- **His whole comment is read (Rodrigo, 2026-12-09: comments on drafts were only partly used)**: two causes in `titan/approvals.py`.
+  (1) On a lead card the writer and the second reader got only the first reader's one-line summary of the change (`reply_change` from
+  `card_chat`), so every other point in his comment was lost; they now get his whole comment with the summary beside it
+  (`whole_instruction`, `AS_READ`). (2) `pending_feedback` treated ANY engine comment as the answer to his: a 📩 mirrored reply, 📤 Sent,
+  board clean-up / rule check / condition check, comps re-check or "Follow-ups stopped" note landing after his comment meant it was
+  never read, and of two comments in a row only the later one was. Those notices (`NOTICE_PREFIXES`) no longer use up a comment; one cut
+  off that way is picked up only when it is under 3 days old (`STRANDED_DAYS`), so an old "send it" does not wake up. Not changed: the
+  offer writer is still told to ignore the parts of a comment that are not about the email; a comment is still acted on at the next
+  5-minute pass, so a thought split over two comments minutes apart can be handled in two halves (a short wait is not built).
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
@@ -976,6 +985,10 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   sixth bullet, wording conversational; card description edited AND posted as "Answer with: …" so the Mac's next comments pass makes it
   the NEXT EMAIL in its database too. Needs Me, not sent. Worded "the seller doesn't pay anything on the buying side", not his "they
   keep all of the money" (the listing commission is still owed).
+- 2026-12-09 ~4:30pm ET, RESUME HERE: **whole-comment fix built** (Decisions → His whole comment is read). 2 tests; suite passes
+  except the same 3 + test_webhook. Committed on `claude/project-thread-ycuid4`; NOT live until it is pushed, merged into the default
+  branch and the Mac pulls. Watch the first rewrite from a long comment on a lead card (every point in it), and any card whose
+  recent comment sat before a 📩 / 📤 line: it is read at the first pass after the pull.
 - 2026-12-09 ~3pm ET (Mac), RESUME HERE: Rodrigo saw no new leads on the board; cause was the photo gate (below). He did NOT add
   API credit (`make doctor`: Anthropic key "credit balance too low"). On his word the **photo gate and the daily photo check are OFF**
   (Decisions → Photo gate OFF). Ran `run-daily --steps outreach` by hand (paid key blanked, writer on the plan): new first-email cards

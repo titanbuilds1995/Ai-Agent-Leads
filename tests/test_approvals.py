@@ -556,3 +556,53 @@ def test_to_review_is_renamed_fresh_leads_once(loaded, cfg, tmp_path, monkeypatc
     asana._sections[s["to_review"]] = "To Review"
     ensure_fresh_leads_name(cfg, asana)           # once per process: not renamed again this run
     assert asana._sections[s["to_review"]] == "To Review"
+
+
+def test_the_whole_comment_reaches_the_writer_not_only_the_summary(loaded, cfg, tmp_path, monkeypatch):
+    """Rodrigo, 2026-12-09: "it reads part of my comment". On a lead card the writer used to get only the first reader's one-line
+    summary of the change (reply_change); every other point he made was dropped. It now gets every word, plus the summary."""
+    asana, _ = _cards(loaded, cfg, tmp_path, monkeypatch)
+    s, gm = _sections(cfg), FakeGmail()
+    gid = next(iter(asana.tasks)); asana.move(gid, s["approved"])
+    send_approved(loaded, cfg, asana, gm, now=SAT_10AM_ET)
+    said = ("ask her if the seller would hear a cash proposal this week. Also tell her we walked the street on Tuesday, "
+            "and ask whether the tenant is month to month")
+    asana.stories[gid].append(said)
+    seen = {}
+
+    class L:
+        available = True
+        def structured(self, purpose, system, user, schema, max_tokens=1024):
+            u = json.loads(user)
+            if purpose == "card_chat":
+                return {"answer": "On it.", "lead_note": "", "reply_change": "ask about a cash proposal"}
+            if purpose == "draft_reply":
+                seen["instruction"] = u["rodrigo_instruction"]
+                return {"read": "x", "body": "Hi Maria,\n\nWe walked the street on Tuesday.\n\nWould the seller hear a cash proposal this week?\n\n" + u["signature_block"]}
+            return None
+    assert sync_feedback(loaded, cfg, asana, L())["revised"] == 1
+    assert said in seen["instruction"] and "ask about a cash proposal" in seen["instruction"]     # his words, then the summary
+
+
+def test_a_notice_from_the_engine_does_not_use_up_his_comment():
+    """An agent's reply mirrored on the card (📩), a 📤 Sent line or a clean-up note is not an answer to him: the comment he wrote
+    just before it, and the first of two comments in a row, are still read. A real answer from the engine still closes them,
+    and a weeks-old comment cut off the same way stays history."""
+    from datetime import timedelta
+    from titan.approvals import pending_feedback
+    from titan.util import iso, now_utc
+
+    class A:
+        def __init__(self, rows): self.rows = rows
+        def comments(self, task): return [{"gid": str(i), "text": t, "created_at": w} for i, (t, w) in enumerate(self.rows)]
+        def delete_story(self, gid): pass
+    now, old = iso(now_utc()), iso(now_utc() - timedelta(days=20))
+    first, second = "tell her we can close in 30 days", "and ask if the roof was replaced"
+    fb, _ = pending_feedback(A([(first, now), (f"{BOT} 📩 Maria replied: still available", now), (second, now)]), "1")
+    assert fb == [first, second]
+    fb, _ = pending_feedback(A([(first, now), (f"{BOT} Comps re-checked (2026-12-09): ARV up", now)]), "1")
+    assert fb == [first]
+    fb, _ = pending_feedback(A([(first, now), (f"{BOT} Revised based on your comment", now), (second, now)]), "1")
+    assert fb == [second]
+    fb, _ = pending_feedback(A([("send it", old), (f"{BOT} 📩 Maria replied: still available", old), (second, now)]), "1")
+    assert fb == [second]

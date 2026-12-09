@@ -28,7 +28,7 @@ market:
   min_sqft: 500
   # Never pursue these (Rodrigo, 2026-10-24): bank-owned/REO and short sales. Detected in the remarks and status.
   # age_restricted = 55-and-older / senior / active-adult communities; townhouse = townhouses / townhomes (Rodrigo, 2026-11-18)
-  exclude_flags: ["reo", "short_sale", "auction", "not_a_home", "no_assignment", "no_inspection", "age_restricted", "townhouse"]   # auction = trustee/bankruptcy/auction sales (no conversation to have); not_a_home = boat slips, parking, storage, timeshares, lot rent
+  exclude_flags: ["reo", "auction", "not_a_home", "no_assignment", "no_inspection", "age_restricted", "townhouse"]   # auction = trustee/bankruptcy/auction sales (no conversation to have); not_a_home = boat slips, parking, storage, timeshares, lot rent   # short sales back IN (Rodrigo, 2026-12-09: "we might be able to work out on Short Sales")
 
 formula:
   # Share of ARV to pay comes from what investors actually paid in that ZIP (data/market_ratios.csv, from the WhatsApp

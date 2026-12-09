@@ -51,7 +51,7 @@ NON_NEGOTIABLES = """- No price, percentage, range or "cash offer" in a first em
 - Direct and matter of fact: straight to one question after the intro, 40-90 words, no "curious", "honestly", "doesn't scare us", no reciting the listing back.
 - With 4 or more photos never ask or imply "how much work does it need"; ask what pictures can't show.
 - Never promise a date, a timeframe, proof of funds, a signature, an attachment, or to waive the inspection period.
-- Never pursue REO / bank-owned, short sales, auctions, or listings that rule out assignment or an inspection period.
+- Never pursue REO / bank-owned or auctions, or listings that rule out assignment or an inspection period.
 - Nothing is sent without Rodrigo's approval. No rule may be about sending on its own, the daily cap, the pause, or autopilot.
 - Rodrigo's own comments on cards always win over a learned rule."""
 

@@ -136,7 +136,12 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   `data/market_ratios.csv` from github.com/titanbuilds1995/titan-whatsapp-sales (deed-record flips; refresh from there).
   Ladder ZIP+band → ZIP → city → county; Palm Beach borrows Broward's county ratio; flat 0.70 only when nothing applies.
   Code: titan/market_ratios.py, valuation.buy_ratio. ZIP resale $/sf is the ARV fallback when comps are thin.
-- **Never pursue REO / bank-owned or short sales** (Rodrigo, 2026-10-24): `market.exclude_flags` in config; filtered at ingest,
+- **Short sales are back IN (Rodrigo, 2026-12-09: "we might be able to work out on Short Sales … start inputting shortsales")**:
+  `short_sale` is out of `market.exclude_flags`; they are kept, flagged and scored as distress like before. REO / bank-owned and
+  auctions stay out. The 23 stored houses excluded only as short sales are reopened after the Dec 9 run; today's scrape had already
+  dropped the new ones, so they arrive with the next weekday scrape. Not built yet: short-sale wording for the first email / offer
+  (lender approval, longer close).
+- **(short sales: superseded 2026-12-09) Never pursue REO / bank-owned or short sales** (Rodrigo, 2026-10-24): `market.exclude_flags` in config; filtered at ingest,
   and `exclude_flagged()` marks already-stored ones EXCLUDED (also `not_a_home`: boat slips, parking, storage, timeshares, lot rent) (no score, valuation or outreach) on every ingest/score run.
   Negations ("not a short sale or foreclosure") don't count; pre-foreclosure is NOT excluded.
 - **Never pursue listings that rule out assignment or an inspection period** (Rodrigo, 2026-10-25): flags `no_assignment`

@@ -1,4 +1,5 @@
-"""Rodrigo, 2026-10-24: REO / bank-owned and short sale listings are never pursued."""
+"""Rodrigo, 2026-10-24: REO / bank-owned listings are never pursued. Short sales were excluded too until 2026-12-09 (Rodrigo: "we might
+be able to work out on Short Sales"): they are flagged, kept and scored as distress."""
 import json
 
 from titan.ingest.normalize import Listing, detect_flags, exclude_flagged, finalize, passes_filters
@@ -22,8 +23,7 @@ def test_flags_catch_reo_and_short_sale_but_not_negations_or_pre_foreclosure():
 
 
 def test_new_listings_are_filtered_out(cfg):
-    ok, why = passes_filters(_l("Short sale. Needs work, cash only."), cfg)
-    assert not ok and why == "excluded short_sale"
+    assert passes_filters(_l("Short sale. Needs work, cash only."), cfg)[0]      # 2026-12-09: short sales are kept
     ok, why = passes_filters(_l("Bank owned. As-is."), cfg)
     assert not ok and why == "excluded reo"
     assert passes_filters(_l("Needs work. Not a short sale."), cfg)[0]
@@ -31,7 +31,7 @@ def test_new_listings_are_filtered_out(cfg):
 
 def test_already_stored_listings_are_removed_and_never_valued(loaded, cfg):
     pid = loaded.execute("SELECT id FROM properties LIMIT 1").fetchone()[0]
-    loaded.execute("UPDATE properties SET remarks='Short sale, lender approval required. Needs work.', status_flags='[]' WHERE id=?", (pid,))
+    loaded.execute("UPDATE properties SET remarks='Bank owned REO, lender approval required. Needs work.', status_flags='[]' WHERE id=?", (pid,))
     out = run_scoring(loaded, cfg, None, force=True)
     assert out["excluded_reo_short_sale"] >= 1
     assert loaded.execute("SELECT lead_status FROM properties WHERE id=?", (pid,)).fetchone()[0] == "EXCLUDED"
@@ -65,3 +65,10 @@ def test_bankruptcy_and_court_sales_count_as_auction():
         assert "auction" in detect_flags(text), text
     for text in ("Listed by Trustee Realty Inc.", "Great family home, new roof", "Not an auction"):
         assert "auction" not in detect_flags(text), text
+
+
+def test_short_sales_are_kept_and_scored_not_excluded(loaded, cfg):
+    pid = loaded.execute("SELECT id FROM properties LIMIT 1").fetchone()[0]
+    loaded.execute("UPDATE properties SET remarks='Short sale, subject to lender approval. Needs work.', status_flags='[\"short_sale\"]' WHERE id=?", (pid,))
+    run_scoring(loaded, cfg, None, force=True)
+    assert loaded.execute("SELECT lead_status FROM properties WHERE id=?", (pid,)).fetchone()[0] != "EXCLUDED"

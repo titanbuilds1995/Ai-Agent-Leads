@@ -928,6 +928,16 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-09 ~11:30am ET (Mac), RESUME HERE: pulled `claude/nifty-lamport-y7ahf5` (4807678, fast-forward). `make test` passes,
+  `make doctor` 8 ok / 1 fail (Anthropic API: credit empty, known), `make claude-check` OK from Terminal. **First scrape has NOT run
+  yet; two things block it:** (1) the 5:30am run-daily (old code, ingest still paused) has been frozen since ~7am on a network read
+  with no timeout (PID 18707, holds `logs/run_daily.lock`; last log line a board-clean realtor.com lookup reset); my `make run-daily`
+  was skipped ("a daily run is already going"). Rodrigo stops it (`kill 18707`), then `make run-daily`. Worth a fix: a timeout on the
+  board-clean / HomeHarvest lookups. (2) `make install-cron` is stuck at `crontab -` waiting for the macOS "administer your computer"
+  pop-up; crontab still says `30 5 * * *`. **Cron's Claude login still fails** ("Not logged in", 332 times today) although
+  `make claude-check` passes from Terminal: cards written by cron are templates until fixed. Baseline before the scrape: 11,078 houses,
+  15 HOT, last outreach #2202, 834 condition checks. Run the scrape with `ANTHROPIC_API_KEY= make run-daily` so the photo check cannot
+  bill (it is API-only; credit is empty anyway).
 - 2026-12-09, RESUME HERE: **new listings switched back on** (`ingest.paused: false`; Decisions → New listings back ON). NOT live
   until the Mac pulls `claude/nifty-lamport-y7ahf5`; then `make install-cron` once (run-daily is now Mon-Fri). First scrape = the next weekday 5:30am run, or `make run-daily` by hand. Watch the
   first run: how many new listings come in (six weeks at once), stored houses now sold / pending, the size of the Fresh Leads batch,

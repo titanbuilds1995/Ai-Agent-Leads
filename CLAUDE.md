@@ -944,6 +944,13 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-09 ~2pm ET (Mac), RESUME HERE: **first scrape since Oct 26 ran** (run-daily by hand, paid API key blanked). 7,861 pulled,
+  **2,420 new**, 925 filtered; board clean 18 cards to Skip; scored 6,793 (Claude 1,499 on the plan, rules 5,294, Claude cap reached);
+  **HOT 35** (was 15), WARM 1,575 (rank step), 24 fresh deals. **0 first emails drafted, 0 new Fresh Leads cards: the photo gate**
+  (`condition.gate_outreach`) lets only houses whose photos were looked at through, and the photo check is API-only with no credit
+  (checked 0). Of 1,097 never-emailed HOT/WARM houses only 5 pass the gate; all 22 never-emailed HOT are blocked. Waiting on Rodrigo:
+  add API credit, move the photo check onto the Claude Code plan (free, not built), or turn the gate off. Reopened the 23 stored
+  houses excluded only as short sales (lead_status NONE); they are scored / valued on the next run. Learning loop posted 2 proposals.
 - 2026-12-09 ~1pm ET (Mac), RESUME HERE: Rodrigo: "we are not reading my cards on the Approved column". They ARE read (13 waiting);
   **sending is stopped by the bounce breaker**: 5 bounce notices / 95 sent in 7 days (5.3%, limit 5%). Really 3 dead addresses: Erik
   Granda counted twice (written again after bouncing) and vivianner@yahoo.com was "inbox full". Built the never-write-a-bounced-address

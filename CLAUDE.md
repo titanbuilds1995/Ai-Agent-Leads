@@ -969,6 +969,10 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   fast"), Needs Me, not sent; the Mac's database still has the old body for outreach #1476 (card text is what sends), picture is old.
   **Marilina Apfelbaum: Charles DID send her a $340,000 offer on Nov 30 2:44pm ET** (Cc in rodrigo@'s inbox, "Offer on 1021 NW 28th
   St"); Rodrigo believes none went. Her card holds a $390,000 draft that says it replaces the earlier one: his call how to word it.
+  **Bennychris Elius** (3271 NW 173rd Ter, $420,000 offer, same "unchanged" bug): his "no broker fee for the buying side" is now a
+  sixth bullet, wording conversational; card description edited AND posted as "Answer with: …" so the Mac's next comments pass makes it
+  the NEXT EMAIL in its database too. Needs Me, not sent. Worded "the seller doesn't pay anything on the buying side", not his "they
+  keep all of the money" (the listing commission is still owed).
 - 2026-12-09 ~3pm ET (Mac), RESUME HERE: Rodrigo saw no new leads on the board; cause was the photo gate (below). He did NOT add
   API credit (`make doctor`: Anthropic key "credit balance too low"). On his word the **photo gate and the daily photo check are OFF**
   (Decisions → Photo gate OFF). Ran `run-daily --steps outreach` by hand (paid key blanked, writer on the plan): new first-email cards

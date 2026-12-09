@@ -953,7 +953,8 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - 2026-12-09 ~3pm ET (Mac), RESUME HERE: Rodrigo saw no new leads on the board; cause was the photo gate (below). He did NOT add
   API credit (`make doctor`: Anthropic key "credit balance too low"). On his word the **photo gate and the daily photo check are OFF**
   (Decisions → Photo gate OFF). Ran `run-daily --steps outreach` by hand (paid key blanked, writer on the plan): new first-email cards
-  go to Fresh Leads, nothing sent. Tests pass. Watch: how many cards landed and how many are templates vs Claude-written.
+  go to Fresh Leads, nothing sent. Tests pass. **Result: 118 new Fresh Leads cards, all Claude-written (0 templates), HOT first;**
+  that is the daily cap, the remaining HOT / WARM houses get cards on the next weekday runs. Next: he works the board.
 - 2026-12-09 ~2pm ET (Mac), RESUME HERE: **first scrape since Oct 26 ran** (run-daily by hand, paid API key blanked). 7,861 pulled,
   **2,420 new**, 925 filtered; board clean 18 cards to Skip; scored 6,793 (Claude 1,499 on the plan, rules 5,294, Claude cap reached);
   **HOT 35** (was 15), WARM 1,575 (rank step), 24 fresh deals. **0 first emails drafted, 0 new Fresh Leads cards: the photo gate**

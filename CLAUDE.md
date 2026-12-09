@@ -933,8 +933,7 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   yet; two things block it:** (1) the 5:30am run-daily (old code, ingest still paused) has been frozen since ~7am on a network read
   with no timeout (PID 18707, holds `logs/run_daily.lock`; last log line a board-clean realtor.com lookup reset); my `make run-daily`
   was skipped ("a daily run is already going"). Rodrigo stops it (`kill 18707`), then `make run-daily`. Worth a fix: a timeout on the
-  board-clean / HomeHarvest lookups. (2) `make install-cron` is stuck at `crontab -` waiting for the macOS "administer your computer"
-  pop-up; crontab still says `30 5 * * *`. **Cron's Claude login still fails** ("Not logged in", 332 times today) although
+  board-clean / HomeHarvest lookups. (2) `make install-cron` went through (after the macOS pop-up): crontab now says `30 5 * * 1-5`. **Cron's Claude login still fails** ("Not logged in", 332 times today) although
   `make claude-check` passes from Terminal: cards written by cron are templates until fixed. Baseline before the scrape: 11,078 houses,
   15 HOT, last outreach #2202, 834 condition checks. Run the scrape with `ANTHROPIC_API_KEY= make run-daily` so the photo check cannot
   bill (it is API-only; credit is empty anyway).

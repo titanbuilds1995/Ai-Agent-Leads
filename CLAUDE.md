@@ -938,12 +938,22 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   Erik was unmarked (fixed by hand). **Same day, his go-ahead ("I need it to work on the approved … cards")**: the bounce breaker
   (`bounce_breaker`) counts DIFFERENT dead addresses (`dead_addresses`): the same address twice is one, a soft bounce (inbox full / over
   quota / temporary) is not counted, a notice it cannot read counts as one. Limit still 5%. Dec 9: 3 of 95 → open.
+- **Photo gate OFF, he judges the houses himself (Rodrigo, 2026-12-09: "I will take care of analyzing the properties, as long as they
+  have signals let's add them to the board and then I will take care of discarding them. So we don't stop the workflow")**:
+  `condition.gate_outreach: false` and `condition.daily: false`. Every HOT / WARM house gets a first-email card in Fresh Leads without
+  the photo look (which is API-only and had no credit, so it blocked every new card after the Dec 9 scrape). Renovated / good-shape
+  houses will reach the board again: he skips them there. Turn both back on only when he says so. This supersedes "switched ON" in
+  the two paragraphs on the photo condition check.
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
 - (none)
 
 ## Current status
+- 2026-12-09 ~3pm ET (Mac), RESUME HERE: Rodrigo saw no new leads on the board; cause was the photo gate (below). He did NOT add
+  API credit (`make doctor`: Anthropic key "credit balance too low"). On his word the **photo gate and the daily photo check are OFF**
+  (Decisions → Photo gate OFF). Ran `run-daily --steps outreach` by hand (paid key blanked, writer on the plan): new first-email cards
+  go to Fresh Leads, nothing sent. Tests pass. Watch: how many cards landed and how many are templates vs Claude-written.
 - 2026-12-09 ~2pm ET (Mac), RESUME HERE: **first scrape since Oct 26 ran** (run-daily by hand, paid API key blanked). 7,861 pulled,
   **2,420 new**, 925 filtered; board clean 18 cards to Skip; scored 6,793 (Claude 1,499 on the plan, rules 5,294, Claude cap reached);
   **HOT 35** (was 15), WARM 1,575 (rank step), 24 fresh deals. **0 first emails drafted, 0 new Fresh Leads cards: the photo gate**

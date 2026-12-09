@@ -944,12 +944,31 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   the photo look (which is API-only and had no credit, so it blocked every new card after the Dec 9 scrape). Renovated / good-shape
   houses will reach the board again: he skips them there. Turn both back on only when he says so. This supersedes "switched ON" in
   the two paragraphs on the photo condition check.
+- **Offers sound like a conversation, and a comment on an offer card is acted on (Rodrigo, 2026-12-09, Carlos Cruz / Marilina
+  Apfelbaum: "too robotic, it's saying things like 'to say it plainly' … it needs to sound like a conversation … it's not fully
+  reading the comments that I wrote")**: (1) the offer writer's own prompt asked it to "say plainly that it is under the asking
+  price"; rewritten (contractions, talk to them, never announce, never repeat the bullets as the reason), `verdict.ROBOT_RE` /
+  `robot_cues()` reject the cues ("I'll say it plainly", "to be clear", "is copied because", "dealing with us directly", "talk it
+  through", a colon inside a sentence), the writer now gets the rejection reasons on its retry (3 tries; it retried blind before),
+  template reworded; `docs/style/HUMAN_EMAIL.md` → "An offer is a conversation". (2) His comments were READ (the 📖 line was right)
+  but then refused: "offer unchanged (I never rewrite an offer from a general comment)". Now a wording / terms comment on a card
+  that holds an offer goes to the OFFER writer with the email on the card (`verdict.reword_offer`, `write_offer(current=…)`): same
+  price, his changes, second-read, Needs Me; a writer failure leaves the offer as it is (never the template). A comment with a
+  dollar figure that is not "offer N" still gets "unchanged" (Belinda's house notes). "no buying agent compensation" is a term bullet
+  now. This narrows the 2026-11-24 / 12-02 "an offer draft is never rewritten from a general comment".
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
 - (none)
 
 ## Current status
+- 2026-12-09 ~4:45pm ET, RESUME HERE: **offers conversational + comments on offer cards acted on** (Decisions → Offers sound like a
+  conversation). 1 test; suite passes except the same 3 + test_webhook. NOT live until the Mac pulls `claude/stoic-bell-atdu2t`; never
+  run with the live writer (watch `logs/` for "offer email for … rejected": too many = ROBOT_RE too strict → template). By hand:
+  **Carlos Cruz** card rewritten from his 4:15pm comment ($340,000, + "No buyer's agent compensation", "ready to get a deal done
+  fast"), Needs Me, not sent; the Mac's database still has the old body for outreach #1476 (card text is what sends), picture is old.
+  **Marilina Apfelbaum: Charles DID send her a $340,000 offer on Nov 30 2:44pm ET** (Cc in rodrigo@'s inbox, "Offer on 1021 NW 28th
+  St"); Rodrigo believes none went. Her card holds a $390,000 draft that says it replaces the earlier one: his call how to word it.
 - 2026-12-09 ~3pm ET (Mac), RESUME HERE: Rodrigo saw no new leads on the board; cause was the photo gate (below). He did NOT add
   API credit (`make doctor`: Anthropic key "credit balance too low"). On his word the **photo gate and the daily photo check are OFF**
   (Decisions → Photo gate OFF). Ran `run-daily --steps outreach` by hand (paid key blanked, writer on the plan): new first-email cards

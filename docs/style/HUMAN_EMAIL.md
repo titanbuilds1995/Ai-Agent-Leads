@@ -111,3 +111,29 @@ After:
     if there are any special assessments right now, or any coming up?
 
     Let me know what the seller thinks. I am happy to get on a call if that is easier.
+
+### An offer is a conversation, not a statement (Rodrigo, 2026-12-09, Carlos Cruz: "too robotic, it's saying things like 'to say it plainly' ... it needs to sound like a conversation")
+
+The email that set this rule said "I'll say it plainly: this is under the asking price", "is copied because he approved the
+numbers", "you are dealing with us directly", "Glad to get on a call if the seller wants to talk it through."
+
+- Never announce what you are about to say: "I'll say it plainly", "to be clear / direct / honest / transparent", "that said",
+  "please note", "I understand that", "we believe", "this reflects". Just say it.
+- Contractions, short sentences, "you" and "your seller". No colon inside a sentence.
+- The paragraph after the bullets does not repeat the bullets as the reason.
+- The closing talks to them: "What do you think the seller will say? I'm happy to get on a call if that's easier."
+- Code: `verdict.ROBOT_RE` / `robot_cues()`; an offer that trips it is rejected and the writer is told why.
+
+After:
+
+    Hey Carlos,
+
+    Charles with Titan Realty Investments. We've been looking at 1435 NE 139th St and I'd like to put an offer in front of your
+    seller. I copied Rodrigo, our acquisitions manager, on this. We don't have an agent on our side, so it's just you and us.
+
+    Our offer:
+    • (the terms, one per bullet)
+
+    I know that's under what you're asking, but we're ready to get a deal done fast.
+
+    What do you think the seller will say? I'm happy to get on a call if that's easier.

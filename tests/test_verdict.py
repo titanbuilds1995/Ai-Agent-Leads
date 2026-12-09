@@ -276,3 +276,39 @@ def test_offer_on_an_unsent_card_is_never_rewritten_from_a_note():
     out = approvals.route_comment(None, Cfg(), asana, {"gid": "g1"}, "NR", card, note, n, "NR", {}, llm=Reader())
     assert out is True and n.get("offer_kept") == 1
     assert "unchanged" in asana.comments[0] and asana.moves == ["NM"]
+
+
+def test_offers_do_not_announce_and_a_wording_comment_rewords_the_offer(loaded, cfg, tmp_path, monkeypatch):
+    # Rodrigo, 2026-12-09 (Carlos Cruz): "I'll say it plainly: this is under the asking price" + his rewrite comment answered "unchanged"
+    robotic = OFFER_BODY.replace("I know that is under the asking price.", "I'll say it plainly: this is under the asking price.")
+    assert any("robotic" in x for x in verdict.offer_problems(robotic, 255000, 300000))
+    assert verdict.robot_cues("Rodrigo is copied because he approved the numbers. You are dealing with us directly.\n\nBest regards")
+    assert not verdict.robot_cues(OFFER_BODY) and not verdict.offer_problems(OFFER_BODY, 255000, 300000)
+    said = ("I need us to rewrite the the email and I needed to sound a little more human I like the offer we need to add to the offer "
+            "that there is no buying agent compensation and under that just say that you know we're ready to get a deal done fast")
+    assert verdict.parse_terms(said)["extra"] == ["No buyer's agent commission"] and verdict.asked_price([said]) is None
+    asana, gid = _setup(loaded, cfg, tmp_path, monkeypatch, "offer 262k")
+    _sitting(loaded)
+    llm = Reader(offer=262000)
+    sync_feedback(loaded, cfg, asana, llm)
+    seen = {}
+
+    class Rewriter(Reader):
+        def structured(self, purpose, system, user, schema, max_tokens=1024):
+            if purpose == "offer_email":
+                seen.update(json.loads(user))
+                return {"subject": "Offer", "body": OFFER_BODY.replace("$255,000", "$262,000").replace(
+                    "• $5,000 escrow deposit", "• $5,000 escrow deposit\n• No buyer's agent commission").replace(
+                    "Let me know what the seller thinks.", "We're ready to get a deal done fast.")}
+            return super().structured(purpose, system, user, schema, max_tokens)
+
+    card = parse_card(asana.tasks[gid]["notes"])
+    assert verdict.offer_comment(loaded, cfg, asana, Rewriter(offer=262000), gid, card, [said])
+    assert "more human" in seen["rodrigo_instruction"] and "$262,000" in seen["current_offer_email"]
+    body = parse_card(asana.tasks[gid]["notes"])["body"]
+    assert "• Price: $262,000, cash" in body and "No buyer's agent commission" in body and "deal done fast" in body
+    # a wording-only comment (no term in it) goes to the offer writer too, never "unchanged"
+    card = parse_card(asana.tasks[gid]["notes"])
+    assert verdict.reword_offer(loaded, cfg, asana, Rewriter(offer=262000), gid, card, ["make it sound more like a conversation"])
+    assert "Offer reworded from your comment" in asana.stories[gid][-1]
+    assert not verdict.reword_offer(loaded, cfg, asana, Rewriter(offer=262000), gid, card, ["we can sell it for 480k after the work"])

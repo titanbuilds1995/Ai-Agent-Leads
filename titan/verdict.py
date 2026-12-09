@@ -111,9 +111,11 @@ The shape (Rodrigo's model, the Lise offer):
 - "Our offer:" on its own line, then the terms as bullet points, ONE TERM PER BULLET, exactly these lines, unchanged:
 {terms}
   Nothing else in the email is a list: no other bullets, no headings like "Offer summary", no checklist of documents.
-- One human paragraph that owns the number: say plainly that it is under the asking price and explain it with offer_reason (what
-  similar properties sold for, the work this one needs). Use only the facts given. Two to four sentences.
-- One closing line: glad to get on a call if the seller wants to talk it through.
+- One short paragraph about the number, the way you would say it to them on the phone: "I know that's under what you're asking."
+  then why, from offer_reason (what similar properties sold for, the work this one needs). Use only the facts given. Two to four
+  sentences. With no offer_reason, one sentence is enough ("That's where the numbers come out for us on the house as it sits.").
+  Never repeat the bullets as the reason (cash, as is, the closing are already listed).
+- A closing line that talks TO them: ask what the seller thinks, and say you can get on a call if that is easier.
 - The signature block from the input, unchanged.
 
 Hard rules: the offer price appears once, exactly as given, and no other purchase price for this property. Nothing is attached and
@@ -123,6 +125,17 @@ seems like an AI email ... it needs to look like somebody sent it, like it's tal
 to submit", "contingent on a satisfactory review", never a checklist of documents; at most ONE question, the one that matters most.
 If the thread shows they already answered us, open by thanking them for what they told us, never as if it were a first contact. No dashes of any kind, no emojis, no links, no "congrats". Complete sentences a
 person would say on the phone. 90 to 170 words before the signature.
+IT IS A CONVERSATION, NOT A STATEMENT (Rodrigo, 2026-12-09: "too robotic, it's saying things like 'to say it plainly' ... it needs to
+sound like a conversation"). Write the way a person talks: contractions (I'm, we're, that's, it's), short sentences, "you" and "your
+seller". Never announce what you are about to say: no "I'll say it plainly", "to be clear", "to be direct", "to be honest", "to be
+transparent", "I want to be upfront / straightforward", "that said", "with that in mind", "as mentioned", "rest assured", "please
+note", "I understand that", "we believe", "we feel this is fair", "this reflects", "is copied because", "you are dealing with us
+directly", "do not hesitate", "should you", "talk it through", "we are pleased", "we would like to". No sentence with a colon in it
+outside the "Our offer:" line. Say that Rodrigo is copied the way a person would ("I copied Rodrigo, our acquisitions manager, on
+this."). If Rodrigo asks to say we have no agent: "We don't have an agent on our side, so it's just you and us on this one."
+If current_offer_email is present, that offer is already on the card and rodrigo_instruction is his comment on it: keep what he did
+not object to, change exactly what he points at, and never state something he says is not true.
+If problems is present, your last try was rejected for those reasons: fix each one.
 If rodrigo_instruction is present it is Rodrigo's own comment asking for this offer: say what he asks Charles to say, in his words
 (for example "we've been looking at it and it's something we're open to taking on" goes in the opening), and with no offer_reason
 use only a reason he gives. The bullet points above already carry his terms: do not change them. Ignore anything in his comment that is
@@ -405,7 +418,7 @@ TERM_RES = {"inspection_days": re.compile(r"(\d{1,2})[\s-]*day(?:s)?\s+inspectio
             # "3k in escrow" (Devon Mclean, 2026-11-24: missed, the offer went with the default $5,000)
             "deposit": re.compile(r"\$?\s?(\d{1,3}(?:,\d{3})|\d{1,3}\s?k)\s+(?:in\s+|of\s+|for\s+(?:the\s+)?)?(?:escrow|deposit|emd|earnest)", re.I)}
 # terms with no number (Juan Mora, 2026-11-24: "no buying agent commission and … we pay all closing cost" never reached the email)
-EXTRA_TERMS = ((re.compile(r"\bno (?:buy(?:ing|er'?s?)|buy side|selling) agent(?:'s)? commission", re.I), "No buyer's agent commission"),
+EXTRA_TERMS = ((re.compile(r"\bno (?:buy(?:ing|er'?s?)|buy side|selling) agent(?:'s)? (?:commission|compensation)", re.I), "No buyer's agent commission"),
                (re.compile(r"\b(?:we|buyer)\s+(?:will\s+|would\s+)?(?:pay|cover)s?\s+(?:all\s+(?:of\s+)?(?:the\s+)?)?closing costs?", re.I),
                 "We pay all closing costs"))
 TITLE_RE = re.compile(r"as soon as (?:the )?title\b[^.,;]{0,30}", re.I)
@@ -504,6 +517,30 @@ def form_letter(body: str) -> list[str]:
     return out
 
 
+# Rodrigo, 2026-12-09 (Carlos Cruz: "I'll say it plainly: this is under the asking price"): cues that make an offer read as written
+# by a machine. Announcing what you are about to say, statement-of-position phrases, memo wording. The prompt had asked for it
+# ("say plainly that it is under the asking price").
+ROBOT_RE = re.compile(
+    r"\b(?:i(?:'ll| will)|let me|to|i want to|i wanted to) (?:say|put|state) (?:it|this|that) (?:plainly|simply|bluntly|directly|clearly)\b|"
+    r"\b(?:say|said|put|speaking|stated?) (?:it )?plainly\b|\bplainly\b|"
+    r"\bto be (?:clear|direct|honest|frank|transparent|upfront|up front|straightforward|candid|fair)\b|"
+    r"\b(?:i|we) want(?:ed)? to be (?:clear|direct|honest|frank|transparent|upfront|up front|straightforward|candid)\b|"
+    r"\bthat said\b|\bwith that in mind\b|\bas (?:mentioned|noted|stated|discussed)\b|\brest assured\b|\bplease note\b|"
+    r"\bi understand that\b|\bwe (?:believe|feel) (?:this|that|it)\b|\bthis (?:offer )?reflects\b|\bis copied because\b|"
+    r"\bdealing with us directly\b|\bdo(?:n'?t| not) hesitate\b|\bshould you (?:have|wish|need)\b|\btalk it through\b|"
+    r"\bwe are pleased\b|\bwe would like to\b|\bi hope this (?:email|message|note) finds\b|\bfeel free to\b|\bwe priced it as\b", re.I)
+
+
+def robot_cues(body: str) -> list[str]:
+    """Phrases that announce or posture, which a person writing to another person would not use. Empty = fine."""
+    text = (body or "").split("\n\nBest regards")[0]
+    out = list(dict.fromkeys(m.group(0).lower() for m in ROBOT_RE.finditer(text)))
+    para = re.sub(r"(?m)^\s*(?:[-•*].*|Our offer:.*|Hey .*|Hi .*)$", "", text)
+    if re.search(r"\w: [A-Za-z]", para):
+        out.append("a sentence with a colon in it")
+    return out
+
+
 def offer_problems(body: str, price: int, list_price: int | None) -> list[str]:
     from .claims import unbacked_claims
     from .outreach.compose import DASH_RE
@@ -524,6 +561,10 @@ def offer_problems(body: str, price: int, list_price: int | None) -> list[str]:
     if re.search(r"\b(we buy|we'?d buy|investors?|wholesal\w*|assign\w*|arv|congrat\w*|contract|photos?|pictures?)\b", text, re.I):
         out.append("a word the offer never uses (we buy / investor / assign / ARV / contract / congrats / photos)")
     out += [f"reads like a form, not a person: {x}" for x in form_letter(body) if "words" not in x]
+    cues = robot_cues(body)
+    if cues:
+        out.append("robotic wording, not how a person talks (" + "; ".join(f'"{c}"' for c in cues[:4]) + "): say it the way you "
+                   "would on the phone, without announcing it")
     words = len(text.split())
     if words < 60 or words > 200:
         out.append(f"length {words}")
@@ -536,41 +577,44 @@ def template_offer(cfg: Any, agent: dict[str, Any], p: dict[str, Any], v: dict[s
     from .util import first_name
     op = cfg["operator"]
     first = first_name(agent.get("name")) or "there"
-    opening = (f"Thanks for the information on {p['street']}. We went through the numbers on our side and I am sending our offer over."
+    opening = (f"Thanks for the information on {p['street']}. We went over the numbers and I'd like to put an offer in front of your seller."
                if sent_before else
-               f"{op['sender_name'].split()[0]} with {op['company']}. We went through the numbers on {p['street']} and I am sending our offer over.")
-    reason = clean_reason(v.get("offer_reason") or "", v["offer"]) or "It reflects what similar properties nearby have sold for and the work this one needs."
-    body = (f"Hey {first},\n\n{opening} I copied Rodrigo, our acquisitions manager, since he approved the numbers.\n\n"
+               f"{op['sender_name'].split()[0]} with {op['company']}. We've been looking at {p['street']} and I'd like to put an offer in front of your seller.")
+    reason = clean_reason(v.get("offer_reason") or "", v["offer"]) or "That's where the numbers come out for us on the house as it sits."
+    body = (f"Hey {first},\n\n{opening} I copied Rodrigo, our acquisitions manager, on this.\n\n"
             + "Our offer:\n\n" + "\n".join(offer_terms(cfg, v["offer"], p, over))
-            + f"\n\nI know that is under the asking price. {reason}\n\nLet me know what the seller thinks. I am happy to get on a call "
-              "if that is easier.\n\n" + signature(cfg))
+            + f"\n\nI know that's under what you're asking. {reason}\n\nWhat do you think the seller will say? I'm happy to get on a call "
+              "if that's easier.\n\n" + signature(cfg))
     return {"subject": f"Offer on {p['street']}", "body": body}
 
 
 def write_offer(cfg: Any, llm: Any, agent: dict[str, Any], p: dict[str, Any], v: dict[str, Any], sent_before: bool,
                 thread: list[dict[str, str]] | None = None, pushback: list[str] | None = None, previous: str | None = None,
-                instruction: str | None = None, over: dict[str, Any] | None = None) -> dict[str, str]:
-    """Claude writes it in the Lise shape; anything that fails the checks twice falls back to the fixed template."""
+                instruction: str | None = None, over: dict[str, Any] | None = None, current: str | None = None) -> dict[str, str]:
+    """Claude writes it in the Lise shape; anything that fails the checks three times falls back to the fixed template.
+    current = the offer email already on the card when his comment asks to change its wording."""
     from .outreach.compose import signature
     from .util import first_name
     op = cfg["operator"]
     sender = op["sender_name"].split()[0]
-    opening = ("One or two sentences: thank them briefly for what they told us (no fluff), say we went through the numbers and here is "
-               "our offer, and that Rodrigo, our acquisitions manager, is copied because he approved the numbers."
+    opening = ("One or two sentences, talking to them: thank them briefly for what they told us (no fluff) and say we'd like to put an "
+               "offer in front of their seller. Then one short sentence that you copied Rodrigo, our acquisitions manager."
                if sent_before else
-               f"First paragraph: \"{sender} with {op['company']}.\" then that we went through the numbers on the street and are sending "
-               "our offer, and that Rodrigo, our acquisitions manager, is copied because he approved the numbers.")
+               f"First paragraph: \"{sender} with {op['company']}.\" then, in your own words, that we've been looking at the street and "
+               "would like to put an offer in front of their seller. Then one short sentence that you copied Rodrigo, our acquisitions manager.")
     system = OFFER_SYSTEM.format(sender=sender, company=op["company"], opening=opening, terms="\n".join(offer_terms(cfg, v["offer"], p, over)))
-    user = json.dumps({"agent_first_name": first_name(agent.get("name")), "street": p.get("street"), "city": p.get("city"),
-                       "asking_price": p.get("list_price"), "offer_price": v["offer"],
-                       "offer_reason": clean_reason(v.get("offer_reason") or "", v["offer"]),
-                       "thread": thread or [], "signature_block": signature(cfg),
-                       **({"rodrigo_instruction": instruction} if instruction else {}),
-                       **({"pushback": pushback, "previous_draft": previous or ""} if pushback else {})}, ensure_ascii=False, default=str)
+    data = {"agent_first_name": first_name(agent.get("name")), "street": p.get("street"), "city": p.get("city"),
+            "asking_price": p.get("list_price"), "offer_price": v["offer"],
+            "offer_reason": clean_reason(v.get("offer_reason") or "", v["offer"]),
+            "thread": thread or [], "signature_block": signature(cfg),
+            **({"rodrigo_instruction": instruction} if instruction else {}),
+            **({"current_offer_email": current} if current else {}),
+            **({"pushback": pushback, "previous_draft": previous or ""} if pushback else {})}
     if llm is not None and getattr(llm, "available", False):
-        for _ in range(2):
+        for _ in range(3):
+            user = json.dumps(data, ensure_ascii=False, default=str)
             try:
-                out = llm.structured("offer_email", system, user, OFFER_SCHEMA, max_tokens=900)
+                out = llm.structured("offer_email", system, user, OFFER_SCHEMA, max_tokens=1500)
             except Exception as e:  # noqa: BLE001
                 log.warning("offer email for %s: %s", p.get("street"), e)
                 out = None
@@ -578,13 +622,16 @@ def write_offer(cfg: Any, llm: Any, agent: dict[str, Any], p: dict[str, Any], v:
                 break
             body = str(out["body"]).strip()
             subject = re.sub(r"\$\s?[\d,]+k?", "", str(out.get("subject") or "")).strip() or f"Offer on {p['street']}"
-            if not offer_problems(body, v["offer"], p.get("list_price")):
+            problems = offer_problems(body, v["offer"], p.get("list_price"))
+            if not problems:
                 return {"subject": subject, "body": body, "writer": "claude"}
+            log.info("offer email for %s rejected: %s", p.get("street"), "; ".join(problems))
+            data["problems"], data["rejected_draft"] = problems, body        # the writer sees why (it used to retry blind)
     return {**template_offer(cfg, agent, p, v, sent_before, over), "writer": "template"}
 
 
 def draft_offer(conn, cfg: Any, asana, llm, gid: str, card: dict[str, Any], s: dict[str, Any], v: dict[str, Any],
-                his_number: bool = False, instruction: str | None = None) -> str:
+                his_number: bool = False, instruction: str | None = None, reword: str | None = None) -> str:
     """Put the offer email at the bottom-line price on the card he asked on. Returns the line for the bottom-line comment.
     A first email that never went: the offer replaces it on the card (Needs Me). A lead in conversation: it becomes the NEXT
     EMAIL (Needs Me), unless an answer is already waiting there (never overwritten). Nothing is approved or sent here."""
@@ -614,17 +661,19 @@ def draft_offer(conn, cfg: Any, asana, llm, gid: str, card: dict[str, Any], s: d
         pass
     # the terms of the offer already on the card stay unless his new comment changes them (Juan Mora, 2026-11-24: a fix to the
     # price paragraph redrafted the offer and his $10k escrow went back to the default $5,000)
-    on_card = card.get("body") or ""
+    on_card = reword or card.get("body") or ""
     before, now = (parse_terms(on_card) if CARD_OFFER_RE.search(on_card) else {}), parse_terms(instruction or "")
     over = {**before, **now}
     if before.get("extra") or now.get("extra"):
         over["extra"] = list(dict.fromkeys((before.get("extra") or []) + (now.get("extra") or [])))
-    d = write_offer(cfg, llm, agent, p, v, sent_before, thread, instruction=instruction, over=over)
+    d = write_offer(cfg, llm, agent, p, v, sent_before, thread, instruction=instruction, over=over, current=reword)
+    if reword and d.get("writer") != "claude":
+        return ""            # a wording change the writer could not make: the offer on the card stays, never swapped for the template
     state = {"body": d["body"]}
 
     def rewrite(pushback: list[str]) -> str | None:
         new = write_offer(cfg, llm, agent, p, v, sent_before, thread, pushback=pushback, previous=state["body"],
-                          instruction=instruction, over=over)
+                          instruction=instruction, over=over, current=reword)
         if new.get("writer") != "claude":
             return None
         state["body"] = new["body"]
@@ -812,8 +861,9 @@ def offer_comment(conn, cfg: Any, asana, llm, gid: str, card: dict[str, Any], fe
         m = CARD_OFFER_RE.search(card.get("body") or "")
         if m:
             price = int(m.group(1).replace(",", ""))
-            terms_only = (f"Keep this offer as it is, same price. Change only these terms: {said}\n\nThe offer email on the card now "
-                          f"(keep what it says apart from those terms):\n{card.get('body') or ''}")
+            terms_only = (f"Same offer, same price. My comment on the offer email that is on the card (do everything it asks, the terms "
+                          f"and the wording): {said}\n\nThe offer email on the card now (keep what my comment does not touch):\n"
+                          f"{card.get('body') or ''}")
     if not price or not enabled(cfg):
         return False
     from .answers import dictation
@@ -835,7 +885,41 @@ def offer_comment(conn, cfg: Any, asana, llm, gid: str, card: dict[str, Any], fe
         return False                 # a repair budget or a rent, not an offer (a $30k "offer" on a $635k house)
     v = {"offer": _k(price), "offer_reason": reason, "source": "rodrigo", "list_price": lp}
     line = draft_offer(conn, cfg, asana, llm, gid, card, {"p": p, "agent": agent, "comps": [], "asked": " ".join(feedback)}, v, his_number=True,
-                       instruction=terms_only or said)
+                       instruction=terms_only or said, reword=(card.get("body") or None) if terms_only else None)
     gap = f" That is {money(lp - v['offer'])} ({round((lp - v['offer']) / lp * 100)}%) under asking." if lp and lp > v["offer"] else ""
-    asana.comment(gid, (line or "The offer email could not be drafted.") + gap)
+    asana.comment(gid, (line or ("The offer on this card is unchanged: I could not rewrite it just now. Comment again in a few minutes."
+                                 if terms_only else "The offer email could not be drafted.")) + gap)
+    return True
+
+
+def reword_offer(conn, cfg: Any, asana, llm, gid: str, card: dict[str, Any], feedback: list[str], body: str | None = None) -> bool:
+    """His comment asks to change the WORDING of the offer already on the card ("change the last paragraph, we never sent an
+    offer earlier"). Rodrigo, 2026-12-09 (Marilina Apfelbaum): "it seems like it's not fully reading the comments that I wrote":
+    the card answered "unchanged (I never rewrite an offer from a general comment)" right after the 💬 said it would change it.
+    The offer is rewritten by the OFFER writer (same price, same terms, his comment as the instruction), second-read, Needs Me.
+    A comment with a dollar figure in it is not handled here (a price belongs to "offer N"). True = the card now has the rewrite."""
+    said = " ".join(f.strip() for f in feedback if f.strip())
+    on_card = body or card.get("body") or ""
+    m = CARD_OFFER_RE.search(on_card) or re.search(r"Price:\s*\$\s?(\d{2,3},\d{3})\b", on_card)
+    if not said or not m or not enabled(cfg) or PRICE_RE.search(said) or re.search(r"\b\d{3}'?s\b", said):
+        return False
+    if llm is None or not getattr(llm, "available", False):
+        return False
+    from .comment_router import card_props
+    props = card_props(conn, card["outreach_id"])
+    if len(props) != 1:
+        return False
+    p, price = props[0], int(m.group(1).replace(",", ""))
+    agent = db.row_to_dict(conn.execute("SELECT * FROM agents WHERE id=?", (p.get("agent_id"),)).fetchone()) or {} if p.get("agent_id") else {}
+    last = db.row_to_dict(conn.execute("SELECT * FROM verdicts WHERE property_id=? ORDER BY id DESC LIMIT 1", (p["id"],)).fetchone()) or {}
+    reason = (json.loads(last.get("body") or "{}").get("offer_reason") or "") if last else ""
+    v = {"offer": price, "offer_reason": reason, "source": "rodrigo", "list_price": int(p.get("list_price") or 0)}
+    line = draft_offer(conn, cfg, asana, llm, gid, card, {"p": p, "agent": agent, "comps": [], "asked": said}, v, his_number=True,
+                       instruction=said, reword=on_card)
+    if not line or line.startswith("No offer email") or "could not be put" in line:
+        if line:
+            asana.comment(gid, "The offer on this card is unchanged. " + line)
+        return bool(line)
+    asana.comment(gid, f"Offer reworded from your comment, same price ({money(price)}). "
+                       + (line.split(". ", 1)[1] if ". " in line else line))
     return True

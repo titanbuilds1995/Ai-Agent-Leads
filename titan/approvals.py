@@ -335,6 +335,13 @@ def route_comment(conn, cfg: Any, asana: Asana, t: dict[str, Any], where: str, c
     # comment (his number / terms change through "offer N …", the wording through "Answer with: …").
     from .contact_guard import is_offer
     if is_offer(card.get("body") or "") and "rewrite" in want and not want & {"numbers", "call", "send"} and not asks:
+        # Rodrigo, 2026-12-09: a wording change IS read now: the offer writer redoes it at the same price and terms (never the
+        # first-email rewriter). Only when Claude read the comment as a change; a comment with a figure in it stays as below.
+        if rd and conn is not None and verdict.reword_offer(conn, cfg, asana, llm, t["gid"], card, feedback):
+            if where != nm:
+                asana.move(t["gid"], nm)
+            n["offers_reworded"] = n.get("offers_reworded", 0) + 1
+            return True
         asana.comment(t["gid"], "The offer email on this card is unchanged (I never rewrite an offer from a general comment). To change "
                                 "the number or terms comment them (\"offer 460k, 15 day inspection, 5k escrow\"); to change the wording "
                                 "write it (\"Answer with: Hey ...\"); to send it, drag the card to Approved."
@@ -656,8 +663,13 @@ def lead_card_comment(conn, cfg: Any, asana: Asana, llm, t: dict[str, Any], wher
             asana.comment(gid, "Sending the offer on this card as written (you said to send it): it goes out at the next send round. "
                                "Drag the card to Needs Me to stop it.")
             n["sent_as_is"] += 1
+        elif verdict.reword_offer(conn, cfg, asana, llm, gid, card, [instruction], body=ans["body"]):
+            # Rodrigo, 2026-12-09 (Marilina): his wording change is made by the OFFER writer, same price and terms
+            n["offers_reworded"] = n.get("offers_reworded", 0) + 1
+            if where != nm:
+                asana.move(gid, nm)
         else:
-            asana.comment(gid, "The offer email on this card is unchanged (I never rewrite an offer from a general comment). To change "
+            asana.comment(gid, "The offer email on this card is unchanged (I could not rewrite it from this comment). To change "
                                "the number or terms comment them (\"offer 540k, 15 day inspection, 5k escrow\"); to change the wording "
                                "write it (\"Answer with: Hey ...\"); to send it, drag the card to Approved or comment \"send it\".")
             if where != nm:

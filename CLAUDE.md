@@ -944,12 +944,33 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   the photo look (which is API-only and had no credit, so it blocked every new card after the Dec 9 scrape). Renovated / good-shape
   houses will reach the board again: he skips them there. Turn both back on only when he says so. This supersedes "switched ON" in
   the two paragraphs on the photo condition check.
+- **Distress gate + the layup (Rodrigo, 2026-12-10: "we are looking for distress properties … we are getting a lot of good
+  properties. Like they are in good shape" and "new listings but priced low, we do not want to lose the opportunity of a layup …
+  recently listed and close to what we need to be in terms of our MAO")**: the leak was the SITTING lane: 60+ days or a price cut
+  made a house HOT / WARM with no distress in the listing, and with the photo gate off nothing caught "renovated / move-in ready".
+  `titan/distress.py`, config `distress.gate_outreach: true`, FREE (reads what scoring cited + the remarks, no photos, no API). A
+  first-email card is made only when (1) the listing says needs work / damage / code violations / cash only, or (2) it shows seller
+  distress (estate, pre-foreclosure, motivated, bring all offers, life event, as is, investor) AND nothing reads renovated / updated
+  kitchen or baths / move-in ready / turnkey / well maintained (`GOOD_RE`; "needs to be renovated" does not count), or (3) short
+  sale, or (4) FRESH_DEAL. Sitting, price cuts, vacant, tenant alone = no card. Houses are not EXCLUDED (a later remark change lets
+  them in). **Layup**: FRESH_DEAL (≤14 days, HOT, carded first, "⚡ fresh deal") now also takes a listing up to
+  `targeting.fresh_near_within_pct` 15% over our MAO when the comps grade is A–C (within 5% as before on any real comps); a fresh
+  deal always passes the distress gate. `make distress-list` (prints the split + which Fresh Leads cards fail, moves nothing),
+  `make distress-clean` (by hand only: failing untouched Fresh Leads cards → Skip with one "Distress check" comment, not his vote;
+  dragged back = kept for good, table `distress_keeps`). The photo gate stays off. 15% is my default, his to change.
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
 - (none)
 
 ## Current status
+- 2026-12-10, RESUME HERE: **distress gate + layup rule built** (Decisions → Distress gate + the layup). Tested on fixtures only
+  (3 tests; suite passes except the same 3 + test_webhook); NOT run on real data (the cloud has no database). On the Mac: pull
+  `claude/focused-albattani-mmy2x0`, `make test`, `make distress-list` (how many waiting houses pass / fail and which Fresh Leads
+  cards would go), show Rodrigo, and only on his OK `make distress-clean`. Watch: the pass count (if too few cards a day, the gate is
+  too strict: loosen `GOOD_RE` / SOFT list), how many FRESH_DEAL the next rank step shows (was 24), and rules-scored houses (loose
+  keyword hits like "flip" / "reduced" do not count as distress, "damaged" / "gut" do). Next free step if good-shape houses still
+  come through: move the photo check onto the Claude Code plan (not built).
 - 2026-12-09 ~3pm ET (Mac), RESUME HERE: Rodrigo saw no new leads on the board; cause was the photo gate (below). He did NOT add
   API credit (`make doctor`: Anthropic key "credit balance too low"). On his word the **photo gate and the daily photo check are OFF**
   (Decisions → Photo gate OFF). Ran `run-daily --steps outreach` by hand (paid key blanked, writer on the plan): new first-email cards

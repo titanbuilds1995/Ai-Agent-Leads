@@ -236,6 +236,8 @@ CREATE TABLE IF NOT EXISTS verdicts (   -- 2026-11-19: the bottom line posted af
   id INTEGER PRIMARY KEY, property_id INTEGER, outreach_id INTEGER, card_gid TEXT, list_price INTEGER, as_is_low INTEGER, as_is_high INTEGER,
   arv_low INTEGER, arv_high INTEGER, repairs INTEGER, offer INTEGER, max_price INTEGER, confidence TEXT, source TEXT, body TEXT,
   created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS distress_keeps (   -- 2026-12-10: no-distress house he put back on Fresh Leads (distress.py)
+  property_id INTEGER PRIMARY KEY, kept_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS product_keeps (   -- 2026-11-18: 55+ / townhouse he put back on the board (product_clean.py)
   property_id INTEGER PRIMARY KEY, kept_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS status_checks (property_id INTEGER PRIMARY KEY, status TEXT, checked_at TEXT NOT NULL);

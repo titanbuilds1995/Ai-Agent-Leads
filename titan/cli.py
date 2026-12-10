@@ -582,6 +582,14 @@ def cmd_product_clean(cfg, args):
     print(plain(n) + ("\n(--list: nothing moved)" if args.list else ""))
 
 
+def cmd_distress(cfg, args):
+    """Distress check (Rodrigo, 2026-12-10): how many waiting houses show distress, and Fresh Leads cards that do not → Skip.
+    --list prints only."""
+    from .distress import plain, run
+    n = run(_open(cfg), cfg, _asana(cfg), dry_run=args.list)
+    print(plain(n) + ("\n(--list: nothing moved)" if args.list else ""))
+
+
 def cmd_condition_check(cfg, args):
     """Photo condition check now (Rodrigo, 2026-11-18): Fresh Leads cards first, then the houses outreach would card next.
     --list looks and prints but moves nothing; --all does the whole board in one go; --limit N houses."""
@@ -1398,6 +1406,8 @@ def main(argv: list[str] | None = None) -> int:
     cb_.add_argument("--list", action="store_true", help="only print what would move")
     pc_ = sub.add_parser("product-clean", help="no 55+ communities / townhouses: rule them out and take their cards off the board")
     pc_.add_argument("--list", action="store_true", help="only print what would move")
+    ds_ = sub.add_parser("distress", help="distress check: Fresh Leads cards whose listing shows no distress go to Skip")
+    ds_.add_argument("--list", action="store_true", help="only print what would move")
     cc_ = sub.add_parser("condition-check", help="Claude looks at the listing photos: renovated / really good houses leave Fresh Leads")
     cc_.add_argument("--list", action="store_true", help="look and print, move nothing")
     cc_.add_argument("--all", action="store_true", help="no daily cap: the whole board in one go")
@@ -1482,7 +1492,7 @@ def main(argv: list[str] | None = None) -> int:
     from . import asana as asana_mod
     asana_mod.MOVE_LOG = cfg.root / "data" / "engine_moves.jsonl"   # the engine's own card moves, so the live board can tell his drags from ours
     {"init-db": cmd_init_db, "run-daily": cmd_run_daily, "check-replies": cmd_check_replies, "report": cmd_report, "status": cmd_status,
-     "install-cron": cmd_install_cron, "webhook": cmd_webhook, "gmail-auth": cmd_gmail_auth, "gmail-test": cmd_gmail_test, "doctor": cmd_doctor, "sync-dashboard": cmd_sync_dashboard, "live-board": cmd_live_board, "dashboard": cmd_dashboard, "mls-shortlist": cmd_mls_shortlist, "scrape-test": cmd_scrape_test, "approve-offer": cmd_approve_offer, "review-queue": cmd_review_queue, "offers": cmd_offers, "score-test": cmd_score_test, "approvals": cmd_approvals, "comments": cmd_comments, "ladder": cmd_ladder, "rewrite-pending": cmd_rewrite_pending, "test-email": cmd_test_email, "claude-login": cmd_claude_login, "comps-loop": cmd_comps_loop, "comps-vs-me": cmd_comps_vs_me, "learn-loop": cmd_learn_loop, "backup-lane": cmd_backup_lane, "clean-board": cmd_clean_board, "product-clean": cmd_product_clean, "condition-check": cmd_condition_check, "end-of-day": cmd_end_of_day, "catch-up": cmd_catch_up, "follow-ups": cmd_follow_ups, "commercial": cmd_commercial, "commercial-sheets": cmd_commercial_sheets, "buyer-brief": cmd_buyer_brief, "commercial-site": cmd_commercial_site, "commercial-blast": cmd_commercial_blast, "commercial-medical": cmd_commercial_medical, "commercial-deck": cmd_commercial_deck, "books-review": cmd_books_review, "om-strays": cmd_om_strays, "om-links": cmd_om_links, "deliverability": cmd_deliverability}[args.cmd](cfg, args)
+     "install-cron": cmd_install_cron, "webhook": cmd_webhook, "gmail-auth": cmd_gmail_auth, "gmail-test": cmd_gmail_test, "doctor": cmd_doctor, "sync-dashboard": cmd_sync_dashboard, "live-board": cmd_live_board, "dashboard": cmd_dashboard, "mls-shortlist": cmd_mls_shortlist, "scrape-test": cmd_scrape_test, "approve-offer": cmd_approve_offer, "review-queue": cmd_review_queue, "offers": cmd_offers, "score-test": cmd_score_test, "approvals": cmd_approvals, "comments": cmd_comments, "ladder": cmd_ladder, "rewrite-pending": cmd_rewrite_pending, "test-email": cmd_test_email, "claude-login": cmd_claude_login, "comps-loop": cmd_comps_loop, "comps-vs-me": cmd_comps_vs_me, "learn-loop": cmd_learn_loop, "backup-lane": cmd_backup_lane, "clean-board": cmd_clean_board, "product-clean": cmd_product_clean, "distress": cmd_distress, "condition-check": cmd_condition_check, "end-of-day": cmd_end_of_day, "catch-up": cmd_catch_up, "follow-ups": cmd_follow_ups, "commercial": cmd_commercial, "commercial-sheets": cmd_commercial_sheets, "buyer-brief": cmd_buyer_brief, "commercial-site": cmd_commercial_site, "commercial-blast": cmd_commercial_blast, "commercial-medical": cmd_commercial_medical, "commercial-deck": cmd_commercial_deck, "books-review": cmd_books_review, "om-strays": cmd_om_strays, "om-links": cmd_om_links, "deliverability": cmd_deliverability}[args.cmd](cfg, args)
     return 0
 
 

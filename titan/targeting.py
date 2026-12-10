@@ -18,7 +18,8 @@ def _t(cfg: Any) -> dict[str, Any]:
     return cfg.get("targeting", {}) or {}
 
 
-def lane(p: dict[str, Any], cfg: Any, internal_target: int | None = None, arv_method: str | None = None) -> str:
+def lane(p: dict[str, Any], cfg: Any, internal_target: int | None = None, arv_method: str | None = None,
+         comp_grade: str | None = None) -> str:
     """internal_target = the median-ratio screening number (valuations.mao). A fresh listing is a FRESH_DEAL only when the
     ask is already within fresh_price_within_pct of that target on real comps (not the top of the range, which was too loose)."""
     t = _t(cfg)
@@ -26,6 +27,11 @@ def lane(p: dict[str, Any], cfg: Any, internal_target: int | None = None, arv_me
     lp = p.get("list_price")
     if dom is not None and dom <= t.get("fresh_max_dom", 14) and lp and internal_target and arv_method in REAL_COMPS \
             and lp <= internal_target * (1 + t.get("fresh_price_within_pct", 5) / 100):
+        return "FRESH_DEAL"
+    # the layup (Rodrigo, 2026-12-10: "new listings but priced low ... close to what we need to be in terms of our MAO"): a fresh
+    # listing a little above our number still counts, but only on comps we can build on (grade A-C; D is a guess)
+    if dom is not None and dom <= t.get("fresh_max_dom", 14) and lp and internal_target and arv_method in REAL_COMPS \
+            and (comp_grade or "").upper() in ("A", "B", "C") and lp <= internal_target * (1 + t.get("fresh_near_within_pct", 0) / 100):
         return "FRESH_DEAL"
     if dom is not None and dom >= t.get("sitting_min_dom", 60):
         return "SITTING"

@@ -1,5 +1,5 @@
 PY := .venv/bin/python
-.PHONY: comps-vs-me live-board follow-up-audit comments-now deck deck-list medical medical-list product-clean product-clean-list condition-check condition-list deliverability verify-list buyers-contacts-email buyers-contacts buyers-status buyers-area buyers-build clean-board clean-board-list site-1031 om-strays om-links buyer-brief commercial-round commercial-sheets commercial commercial-sample commercial-offline follow-ups eod-report comps-loop comps-check claude-login claude-check approvals-now setup test init-db run-daily check-replies report status install-cron webhook gmail-auth gmail-test doctor dashboard sync-dashboard demo clean-demo
+.PHONY: distress-list distress-clean comps-vs-me live-board follow-up-audit comments-now deck deck-list medical medical-list product-clean product-clean-list condition-check condition-list deliverability verify-list buyers-contacts-email buyers-contacts buyers-status buyers-area buyers-build clean-board clean-board-list site-1031 om-strays om-links buyer-brief commercial-round commercial-sheets commercial commercial-sample commercial-offline follow-ups eod-report comps-loop comps-check claude-login claude-check approvals-now setup test init-db run-daily check-replies report status install-cron webhook gmail-auth gmail-test doctor dashboard sync-dashboard demo clean-demo
 
 setup:            ## create venv + install deps (python3.11)
 	test -d .venv || uv venv --python 3.11 .venv || python3.11 -m venv .venv
@@ -106,6 +106,12 @@ condition-check:  ## Claude looks at the listing photos now: freshly renovated /
 
 condition-list:   ## same look, but only prints what it would take off (moves nothing; the looks are saved, so nothing is paid twice)
 	$(PY) -m titan.cli condition-check --list $(ARGS)
+
+distress-list:    ## how many waiting houses show distress + which Fresh Leads cards do not (prints only, moves nothing)
+	$(PY) -m titan.cli distress --list
+
+distress-clean:   ## move Fresh Leads cards whose listing shows no distress (or reads renovated / move-in ready) to Skip
+	$(PY) -m titan.cli distress
 
 backup-lane:      ## pending houses that fit our criteria: write the backup emails (Fresh Leads), draft check-ins, watch for back-on-market
 	$(PY) -m titan.cli backup-lane

@@ -55,6 +55,8 @@ def candidate_rows(conn, cfg: Any, gated: bool = True) -> list[dict[str, Any]]:
     if gated:
         from ..condition import gate      # Rodrigo, 2026-11-18: only houses whose photos were looked at and that are not renovated / in great shape
         out = gate(conn, cfg, out)
+        from ..distress import gate as distress_gate      # Rodrigo, 2026-12-10: only houses whose listing shows distress get a card
+        out = distress_gate(conn, cfg, out)
     return out
 
 

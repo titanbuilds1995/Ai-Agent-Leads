@@ -104,6 +104,7 @@ targeting:
   # Ideal seller: sitting 60+ days, best with price drops / back on market. Also: fresh listings whose price already works.
   sitting_min_dom: 60
   fresh_max_dom: 14
+  fresh_near_within_pct: 15      # the layup (Rodrigo, 2026-12-10): fresh and within this % of our MAO also counts, on comps graded A-C only
   fresh_price_within_pct: 5      # fresh listing counts as a deal when list ≤ internal high × (1 + this/100), on real comps
 
 ranking:
@@ -389,6 +390,14 @@ condition:
   drop:                            # verdict -> the confidence it needs to take a house off
     RENOVATED: ["high", "medium"]
     GOOD_SHAPE: ["high"]
+
+distress:
+  # DISTRESS GATE (Rodrigo, 2026-12-10: "we are looking for distress properties ... we are getting a lot of good properties. Like
+  # they are in good shape"; titan/distress.py). Free: reads what scoring cited + the remarks. A first-email card is only made when
+  # the listing says the house needs work / damage / code violations / cash only, or shows seller distress (estate, pre-foreclosure,
+  # motivated, bring offers, as is, investor) with nothing that reads renovated / updated / move-in ready. Sitting or a price cut
+  # alone is not distress. `make distress-list` prints the count; `make distress-clean` takes failing cards off Fresh Leads (by hand).
+  gate_outreach: true              # false = every HOT / WARM house gets a card again
 
 verdict:
   # THE BOTTOM LINE (Rodrigo, 2026-11-19, Arkeshia Love: "another layer, another model ... a last and final paragraph, bolded ... what

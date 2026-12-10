@@ -214,7 +214,8 @@ outreach:
     needs_rodrigo: "1219837590904714"
     # Titan Warm Leads (Rodrigo, 2026-10-28): answered leads he moved off the approvals board by hand. The engine reads their
     # comments and keeps them in these columns (titan/warm_leads.py); the answer sits on the card itself (NEXT EMAIL) and a
-    # "send it" comment sends it from there (there is no Approved column on this board).
+    # "send it" comment sends it from there. Rodrigo, 2026-12-10: the board also has its own "Approved · send" column (created by
+    # the engine; pin its gid as `approved:` here if wanted): a card dragged there sends its NEXT EMAIL at the next send round.
     warm_leads:
       project: "1219996826543058"
       needs_me: "1219997042008635"

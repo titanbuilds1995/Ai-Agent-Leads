@@ -125,8 +125,8 @@ def set_answer(conn, cfg: Any, asana, outreach_id: int, body: str, note: str = "
         _attach_picture(cfg, asana, gid, to, answer["subject"], body, outreach_id, rev=100 + rev)
     a = _cfg(cfg)
     warm = hasattr(asana, "is_warm") and asana.is_warm(gid)
-    if approved and not warm:
-        asana.move(gid, a["approved"])
+    if approved and (not warm or getattr(asana, "w", {}).get("approved")):
+        asana.move(gid, a["approved"])        # a warm card lands on the warm board's own Approved column
     elif not approved:
         asana.move(gid, needs_me_section(cfg, asana))
     if not quiet:

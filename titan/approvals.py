@@ -1061,8 +1061,10 @@ def send_approved(conn, cfg: Any, asana: Asana, gmail, now: datetime | None = No
         for t, _ in (asana.lead_cards() if hasattr(asana, "lead_cards") else []):
             pc = parse_card(t.get("notes") or "")
             ans = answers.pending(conn, pc["outreach_id"]) if pc and not pc.get("reply_to") else None
-            if ans and ans["state"] == answers.APPROVED:
+            if ans and (ans["state"] == answers.APPROVED or asana.in_approved(t["gid"])):
                 out.append(t)
+            elif not ans and pc and hasattr(asana, "in_approved") and asana.in_approved(t["gid"]):
+                out.append(t)             # dragged to warm Approved with nothing drafted: the sender sends it to Needs Me with a note
         return out
     approved = [t for t in asana.section_tasks(a["approved"]) if not is_control(t)] + _warm_approved()   # the autopilot switch is not an email
     res["waiting"] = len(approved)

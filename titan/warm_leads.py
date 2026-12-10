@@ -14,14 +14,41 @@ def warm_cfg(cfg: Any) -> dict[str, str]:
     return (cfg.get("outreach.asana", {}) or {}).get("warm_leads") or {}
 
 
+APPROVED_NAME = "Approved · send"
+
+
+def approved_section(cfg: Any, asana) -> str | None:
+    """Rodrigo, 2026-12-10: "we don't have a place where my leads say approved in the warm leads area". The warm board's own
+    Approved column (config `warm_leads.approved`, else created once next to Needs Revision). A card he drags there sends its
+    NEXT EMAIL at the next send round, exactly like Approved on the MLS board, and comes back to Waiting on the agent."""
+    w = warm_cfg(cfg)
+    if w.get("approved"):
+        return w["approved"]
+    cached = getattr(asana, "_warm_approved_gid", None)
+    if cached:
+        return cached
+    try:
+        gid = asana.ensure_section(w["project"], APPROVED_NAME, insert_before=w.get("waiting"))
+    except Exception:  # noqa: BLE001 — no column means "send it" comments still work as before
+        return None
+    try:
+        asana._warm_approved_gid = gid
+    except Exception:  # noqa: BLE001
+        pass
+    return gid
+
+
 class WarmBoard:
     def __init__(self, asana, cfg: Any, nm: str, nr: str, sent: str | None, answered: str | None):
-        w = warm_cfg(cfg)
+        w = dict(warm_cfg(cfg))
+        w["approved"] = approved_section(cfg, asana)
+        appr = (cfg.get("outreach.asana", {}) or {}).get("approved")
         self._a, self.w = asana, w
         self.to_warm = {k: v for k, v in {nm: w.get("needs_me"), nr: w.get("needs_revision"), sent: w.get("waiting"),
-                                          answered: w.get("closed")}.items() if k and v}
+                                          answered: w.get("closed"), appr: w.get("approved")}.items() if k and v}
         self.from_warm = {k: v for k, v in {w.get("needs_me"): nm, w.get("needs_revision"): nr, w.get("waiting"): sent,
-                                            w.get("offer_out"): sent, w.get("closed"): answered}.items() if k and v}
+                                            w.get("offer_out"): sent, w.get("closed"): answered,
+                                            w.get("approved"): appr}.items() if k and v}
         self.here: dict[str, str] = {}      # warm card gid -> the warm column it sits in
         self.loaded = False                 # lead_cards() read at least once this round (so is_warm / move know the warm cards)
 
@@ -40,6 +67,10 @@ class WarmBoard:
 
     def is_warm(self, task: str) -> bool:
         return task in self.here
+
+    def in_approved(self, task: str) -> bool:
+        """He dragged this warm card to the warm board's Approved column."""
+        return bool(self.w.get("approved")) and self.here.get(task) == self.w["approved"]
 
     def move(self, task: str, section: str) -> None:
         if task not in self.here:

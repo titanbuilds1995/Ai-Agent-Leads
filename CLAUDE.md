@@ -960,12 +960,20 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   round. `GmailClient.send` lets an email through `told_us_to_stop` only when every stop came BEFORE his override: a new "stop" after
   it stops them again. Nothing is sent by the override: the email still needs his drag to Approved. By hand on the Mac:
   `make lift-dnc EMAIL=…`. This narrows Contact guard's "no override, ever" to: no override except his own, after a call.
+- **Warm Leads has its own Approved column (Rodrigo, 2026-12-10: "we don't have a place where my leads say approved in the warm
+  leads area")**: "Approved · send" (`warm_leads.approved_section`, created by the engine before "Waiting on the agent"). He drags a
+  warm card there and its NEXT EMAIL (or text he typed between the EMAIL lines) goes out at the next send round, same guards and
+  window as MLS Approved; then the card goes to Waiting on the agent on the warm board. Nothing drafted = card to warm Needs Me with
+  a note. A comment on a card in that column is handled like a comment on MLS Approved. "send it" comments still work too.
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
 - (none)
 
 ## Current status
+- 2026-12-10 ~6:30pm ET, RESUME HERE: **"Approved · send" column on Warm Leads built** (Decisions). 1 test; suite passes except the
+  same 3 + test_webhook. NOT live: the column appears at the Mac's first approvals round after it pulls `claude/modest-bell-v17c1j`.
+  Michael Fernandez: his 5:47pm "Send this:" comment on the warm card waits on `make lift-dnc` on the Mac (not confirmed done).
 - 2026-12-10 ~4pm ET, RESUME HERE: **do-not-contact override built** (Decisions → He can lift a do-not-contact). 3 tests; suite passes
   except the same 3 + test_webhook. NOT live until the Mac pulls `claude/modest-bell-v17c1j`. **Michael Fernandez** (card
   1220623617204813, Needs Revision): DNC since his 11:02am "please stop wasting my clients and my time"; Rodrigo talked to him and dictated

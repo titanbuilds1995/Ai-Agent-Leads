@@ -276,3 +276,25 @@ def test_unsent_card_on_the_warm_board_is_read(loaded, cfg, tmp_path, monkeypatc
     sync_feedback(loaded, cfg, asana, _LLM())
     assert asana.where[g1] == w["needs_me"]               # worked on, back to his column on the warm board
     assert any(x.startswith(f"{BOT} Revised") for x in asana.stories[g1])
+
+
+def test_warm_board_has_its_own_approved_column(loaded, cfg, tmp_path, monkeypatch):
+    """Rodrigo, 2026-12-10: "we don't have a place where my leads say approved in the warm leads area". Dragging a warm card
+    with a NEXT EMAIL to the warm board's "Approved · send" column sends it; the card stays on the warm board."""
+    from titan.answers import pending, set_answer
+    from titan.warm_leads import APPROVED_NAME
+    asana, _ = _cards(loaded, cfg, tmp_path, monkeypatch)
+    s, w = _sections(cfg), _sections(cfg)["warm_leads"]
+    g1 = list(asana.tasks)[0]
+    asana.move(g1, s["approved"])
+    send_approved(loaded, cfg, asana, FakeGmail(), now=SAT_10AM_ET)
+    o1 = parse_card(asana.tasks[g1]["notes"])["outreach_id"]
+    asana.move(g1, w["needs_me"])                         # on the warm board
+    set_answer(loaded, cfg, asana, o1, "Hey Peter,\n\nOur offer is $490,000, cash.\n\nBest regards,\n\nCharles Grant")
+    assert pending(loaded, o1)["state"] == "pending"
+    appr = asana.ensure_section(w["project"], APPROVED_NAME)
+    asana.move(g1, appr)                                  # his drag
+    gm = FakeGmail()
+    res = send_approved(loaded, cfg, asana, gm, now=SAT_10AM_ET)
+    assert res["sent"] == 1 and "490,000" in gm.sent[-1][2]
+    assert pending(loaded, o1) is None and asana.where[g1] == w["waiting"]

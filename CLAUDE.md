@@ -970,8 +970,9 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   except the same 3 + test_webhook. NOT live until the Mac pulls `claude/modest-bell-v17c1j`. **Michael Fernandez** (card
   1220623617204813, Needs Revision): DNC since his 11:02am "please stop wasting my clients and my time"; Rodrigo talked to him and dictated
   new terms at 3:05pm ET (cash, we pay 1.5% of the agent's commission, 7 day inspection, close in 20 days, $10k escrow), refused at 3:10pm
-  ("on do-not-contact"). The price in his dictation reads "49 offer": asked him whether that is $490,000. Next: Mac runs `make lift-dnc
-  EMAIL=michael.fernandez026@gmail.com`, then he comments the offer on the card.
+  ("on do-not-contact"). Offer written by hand at the top of his card as the NEXT EMAIL block ($490,000, his "49" read as that;
+  his terms; Cc Rodrigo; Subject Re: 1000 SW 136th Pl), card moved to Needs Me. It sends only after the Mac runs `make lift-dnc
+  EMAIL=michael.fernandez026@gmail.com` (else the approvals send stops it as do-not-contact) and he drags it to Approved.
 - 2026-12-10 ~2pm ET, RESUME HERE: **"I'll be straight with you" eliminated** (Decisions → Never announce honesty). 2 tests; suite
   passes except the same 3 + test_webhook. NOT live until the Mac pulls. Cristian Chavez's $475,000 offer card (2013 Washington Ave,
   Needs Me) still had it (drafted by the Mac at 1:48pm ET on old code): email rewritten by hand on the card (card text is what sends;

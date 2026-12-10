@@ -950,6 +950,10 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-10 ~11:20am ET: Rodrigo asked if deals are still being analyzed (Fresh Leads feels low). Board read: Fresh Leads holds
+  ~117 cards, ALL from the Dec 9 afternoon batch; **no new card was created Dec 10 and no morning report came** although the engine is
+  alive (approvals rounds, sends). So today's 5:30am run-daily did not draft first emails: cause unknown from the cloud (suspects: the
+  run froze again on a lookup with no timeout, or the lock). Mac prompt given: check logs/cron.log + the lock, then run the outreach step.
 - 2026-12-10 ~7:30am ET: morning check. Today's report not in yet (Dec 9's came 9:34am). New listings + 118 Claude-written cards
   landed Dec 9; Claude on the plan answers again (bottom lines + offers drafted Dec 9 evening). **David Powell's $380,000 offer was
   never drafted**: his comment said "send an off at $380,000", the typo missed `verdict.OFFER_WORD_RE` and the rewriter refused the

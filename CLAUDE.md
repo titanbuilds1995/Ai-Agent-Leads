@@ -950,6 +950,10 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-10 ~7:30am ET: morning check. Today's report not in yet (Dec 9's came 9:34am). New listings + 118 Claude-written cards
+  landed Dec 9; Claude on the plan answers again (bottom lines + offers drafted Dec 9 evening). **David Powell's $380,000 offer was
+  never drafted**: his comment said "send an off at $380,000", the typo missed `verdict.OFFER_WORD_RE` and the rewriter refused the
+  price. Fixed (typos ofer / offr / "send an off" count; 1 test; suite passes). Seen: 7 Land cards in Fresh Leads. Cards posted.
 - 2026-12-09 ~3pm ET (Mac), RESUME HERE: Rodrigo saw no new leads on the board; cause was the photo gate (below). He did NOT add
   API credit (`make doctor`: Anthropic key "credit balance too low"). On his word the **photo gate and the daily photo check are OFF**
   (Decisions → Photo gate OFF). Ran `run-daily --steps outreach` by hand (paid key blanked, writer on the plan): new first-email cards

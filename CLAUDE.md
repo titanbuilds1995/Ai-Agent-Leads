@@ -950,6 +950,11 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-10 ~noon ET: Rodrigo says the MAO on the Fresh Leads cards is wrong. Checked 6 cards from the Dec 9 batch: the
+  arithmetic is right (MAO = resale x ZIP investor share - repairs - $15k fee); the INPUTS run high: resale is the fixed-up top end
+  (2981 Somerset Rd: $581k, best nearby sale $530k), the ZIP share can be 80% (33018, 12 deals), repairs are $15-35/sf from the
+  remarks, and nothing caps a house that sat (9053 NW 146th Ter: MAO 95% of asking after 93 days). **No code changed: waiting on
+  his answer** (which cards / what number he expected; proposed: typical-sale resale, conservative share, sat-at-this-price cap).
 - 2026-12-10 ~11:20am ET: Rodrigo asked if deals are still being analyzed (Fresh Leads feels low). Board read: Fresh Leads holds
   ~117 cards, ALL from the Dec 9 afternoon batch; **no new card was created Dec 10 and no morning report came** although the engine is
   alive (approvals rounds, sends). So today's 5:30am run-daily did not draft first emails: cause unknown from the cloud (suspects: the

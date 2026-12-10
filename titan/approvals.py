@@ -209,7 +209,7 @@ price if a serious offer came in?"). Never "the house may work for us", "what ma
 something the remarks already answer.
 DIRECT (Rodrigo, 2026-10-28): matter of fact and serious, never AI-ish. After the intro go straight to the question. Never tell the agent
 what doesn't scare, bother or worry us or what is "fine on our side"; never recite the listing's upgrades back ("with the new electrical
-panel in"); never mention the electrical panel; no "curious", "honestly", "potentially", "the bigger question is".
+panel in"); never mention the electrical panel; no "curious", "honestly", "I'll be straight / honest with you", "to be frank", "potentially", "the bigger question is".
 PHOTOS (Rodrigo, 2026-10-27): each property carries photos_count. With 4 or more photos the agent knows the condition is visible in the
 listing, so never ask or imply that we need to find out how much work it needs ("how much work would you say it really needs", "how deep
 is the project", "mostly cosmetic or something bigger", "what's your read on the condition"); ask about what photos can't show instead

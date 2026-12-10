@@ -187,7 +187,8 @@ def value_property(p: dict[str, Any], cfg: Any, comps_fn: Callable[[dict[str, An
             "mao": mao, "buy_ratio": br["ratio"], "buy_ratio_source": br["source"], "list_price": lp, "spread_pct": spread, "offer_price": max(offer, 0),
             "comp_grade": g["grade"], "comp_notes": notes,
             "comps": [{k: c.get(k) for k in ("address", "sold_price", "sqft", "sold_date", "distance_mi", "beds", "year_built", "mls",
-                                             "condition", "similarity", "lot_sqft", "pool", "water", "zip", "lat", "lng")}
+                                             "condition", "similarity", "lot_sqft", "pool", "water", "zip", "lat", "lng",
+                                             "property_type", "sub_type", "units", "hoa")}
                       | {"remarks": (c.get("remarks") or "")[:200]} for c in comps[:12]]}
 
 

@@ -131,8 +131,6 @@ Delivering the thing
 Reasoning
 - "The numbers just don't work at the asking price."
 - "$X is where the numbers work for us."
-- "I want to be straightforward with you..."
-- "I'll be honest with you: ..."
 - "I know a cash offer trades some price for speed and certainty, and I'd never pretend otherwise."
 - "We are deal makers not deal breakers."
 - "The main reason is the tax reassessment."

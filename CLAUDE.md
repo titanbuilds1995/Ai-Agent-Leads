@@ -951,12 +951,24 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   so; an address with Apt / Unit / # is never a detached house. `select()` drops a sale that does not say what it is. Inside
   multi-family the unit count is matched (duplex / 3-4 units / 5+; relaxed only when too few). Stored comps now keep type / sub type /
   units. Not built: the MAO changes proposed the same day (resale off the typical sale, conservative ZIP share, sat-at-this-price cap).
+- **Never announce honesty (Rodrigo, 2026-12-10: "our engine is still talking and saying things like: I'll be straight with you,
+  why have we not eliminated this way of communication already?")**: only the word "honestly" was banned, and the offer writer
+  and 1031 replies never ran the wording checks. Now `titan/filler.py`: `FILLER_RE` ("I'll be straight / honest / upfront /
+  transparent / clear with you", "to be honest / frank", "I'll level with you", "frankly", "candidly", "truth be told", "the truth
+  is", "not going to lie", "cut to the chase") rejects drafts through `tone_problems` (first emails, rewrites, replies, follow-ups,
+  backup lane) and `verdict.offer_problems`; `strip_filler` cuts a detachable lead-in in `format_paragraphs`, the offer writer, the
+  1031 reply and card-note drafts, and once more in `GmailClient.send` for every outside address. The two lines praising it were
+  removed from the old style guide; rule in `docs/style/HUMAN_EMAIL.md`.
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
 - (none)
 
 ## Current status
+- 2026-12-10 ~2pm ET, RESUME HERE: **"I'll be straight with you" eliminated** (Decisions → Never announce honesty). 2 tests; suite
+  passes except the same 3 + test_webhook. NOT live until the Mac pulls. Cristian Chavez's $475,000 offer card (2013 Washington Ave,
+  Needs Me) still had it (drafted by the Mac at 1:48pm ET on old code): email rewritten by hand on the card (card text is what sends;
+  the Mac's DB still has the old body for outreach #2226). Not sent: he drags it to Approved.
 - 2026-12-10 ~1pm ET, RESUME HERE: **comps no longer mix houses with duplexes / multi-family** (Decisions → A house comps against
   houses). 1 test; suite passes except the same 3 + test_webhook. NOT run on real data: on the Mac pull
   `claude/awesome-brown-8gc8xw`, `make comps-loop` re-values the board. Watch: how many ARVs move, houses left with too few comps

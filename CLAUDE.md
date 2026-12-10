@@ -973,6 +973,8 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   ("on do-not-contact"). Offer written by hand at the top of his card as the NEXT EMAIL block ($490,000, his "49" read as that;
   his terms; Cc Rodrigo; Subject Re: 1000 SW 136th Pl), card moved to Needs Me. It sends only after the Mac runs `make lift-dnc
   EMAIL=michael.fernandez026@gmail.com` (else the approvals send stops it as do-not-contact) and he drags it to Approved.
+  ~6pm ET: email on the card rewritten in his own dictated words ("Write this:"), Cc Rodrigo; card is now on Warm Leads →
+  "Needs to be called HOT" (he moved it). Lesson: "Write this:" = keep his words, punctuation only.
 - 2026-12-10 ~2pm ET, RESUME HERE: **"I'll be straight with you" eliminated** (Decisions → Never announce honesty). 2 tests; suite
   passes except the same 3 + test_webhook. NOT live until the Mac pulls. Cristian Chavez's $475,000 offer card (2013 Washington Ave,
   Needs Me) still had it (drafted by the Mac at 1:48pm ET on old code): email rewritten by hand on the card (card text is what sends;

@@ -109,6 +109,9 @@ def test_his_number_becomes_the_offer(loaded, cfg, tmp_path, monkeypatch):
     assert verdict.asked_price(["make it 262.5k"]) == 262500
     assert verdict.asked_price(["what would be a good offer for them"]) is None
     assert verdict.asked_price(["offer 290k but ask about the roof first"]) is None and verdict.asked_price(["290k"]) is None
+    # typos (David Powell, 2026-12-09)
+    assert verdict.asked_price(["send an off at $380,000 and let's have our template no agent fee's, so on"]) == 380000
+    assert verdict.asked_price(["send an ofer at 380k"]) == 380000 and verdict.asked_price(["turn it off, 380k"]) is None
     # Tamara Mason, 2026-11-18: two comments, a price and his terms; the rewriter dropped the offer and said "Revised"
     tamara = ["Let's send an offer at $250,000 - draft that as an offer and let's email them and send it to them, tell them we've been "
               "looking at it and it's something we're open to taking on..", "Also our terms 5k escrow,  15 day inspection, 30 day closing "

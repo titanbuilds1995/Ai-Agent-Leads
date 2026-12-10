@@ -774,7 +774,9 @@ def after_numbers(conn, cfg: Any, asana, llm, gid: str, card: dict[str, Any], sn
 # ---------- "offer 290k": his number, same card ----------
 
 PRICE_RE = re.compile(r"\$\s?(\d{2,3},\d{3}|\d{5,7})\b|\$?\s?\b(\d{2,3}(?:\.\d+)?)\s?k\b|\b(\d{2,3},\d{3})\b", re.I)
-OFFER_WORD_RE = re.compile(r"\boffer\b|\bmake it\b|\bgo with\b|\bdraft\b", re.I)
+# typos count (David Powell, 2026-12-09: "send an off at $380,000 …" went to the rewriter, which refuses any price)
+OFFER_WORD_RE = re.compile(r"\bof{1,2}e?r{1,2}\b|\b(?:send|make|put in|write) (?:an|the|our) off\b|\bmake it\b|\bgo with\b|"
+                           r"\bdraft\b", re.I)
 RUN_NUMBERS_RE = re.compile(r"\brun (?:the |some )?numbers|\bnumbers on\b|debt service|cash ?flow|monthly payment|\bmortgage\b|"
                             r"conventional loan|\bhow much (?:money|would|do|will)|\bwhere would (?:we|i|my)\b", re.I)
 NOT_YET_RE = re.compile(r"\?|\b(?:first|until|unless|wait|hold off|don'?t|do not|not yet|what would|should we)\b", re.I)

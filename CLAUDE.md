@@ -959,6 +959,10 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-10 ~7:30am ET: morning check. Today's report not in yet (Dec 9's came 9:34am). New listings + 118 Claude-written cards
+  landed Dec 9; Claude on the plan answers again (bottom lines + offers drafted Dec 9 evening). **David Powell's $380,000 offer was
+  never drafted**: his comment said "send an off at $380,000", the typo missed `verdict.OFFER_WORD_RE` and the rewriter refused the
+  price. Fixed (typos ofer / offr / "send an off" count; 1 test; suite passes). Seen: 7 Land cards in Fresh Leads. Cards posted.
 - 2026-12-09 ~4:30pm ET, RESUME HERE: **whole-comment fix built** (Decisions → His whole comment is read). 2 tests; suite passes
   except the same 3 + test_webhook. Committed on `claude/project-thread-ycuid4`; NOT live until it is pushed, merged into the default
   branch and the Mac pulls. Watch the first rewrite from a long comment on a lead card (every point in it), and any card whose

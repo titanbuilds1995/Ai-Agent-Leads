@@ -965,6 +965,9 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-10 ~2:30pm ET (Mac): pulled "Never announce honesty" (2c2ed1a). Not a fast-forward: the Mac had 3 unpushed commits
+  (comps duplex fix + 2 status notes); merged, CLAUDE.md conflict kept both sides, pushed to the default branch (e594d02).
+  `make test`: 520 passed. `make doctor`: 8 ok / 1 warn / 1 fail (Anthropic API credit empty, known; Gmail as Charles ok).
 - 2026-12-10 ~2pm ET, RESUME HERE: **"I'll be straight with you" eliminated** (Decisions → Never announce honesty). 2 tests; suite
   passes except the same 3 + test_webhook. NOT live until the Mac pulls. Cristian Chavez's $475,000 offer card (2013 Washington Ave,
   Needs Me) still had it (drafted by the Mac at 1:48pm ET on old code): email rewritten by hand on the card (card text is what sends;

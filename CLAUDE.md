@@ -961,7 +961,8 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - 2026-12-10 ~2pm ET, RESUME HERE: **"I'll be straight with you" eliminated** (Decisions → Never announce honesty). 2 tests; suite
   passes except the same 3 + test_webhook. NOT live until the Mac pulls. Cristian Chavez's $475,000 offer card (2013 Washington Ave,
   Needs Me) still had it (drafted by the Mac at 1:48pm ET on old code): email rewritten by hand on the card (card text is what sends;
-  the Mac's DB still has the old body for outreach #2226). Not sent: he drags it to Approved.
+  the Mac's DB still has the old body for outreach #2226). Rewritten a second time on his ask ("sound more human"): warmer
+  opening, plain bullets, a reason paragraph in spoken words. Not sent: he drags it to Approved.
 - 2026-12-10 ~7:30am ET: morning check. Today's report not in yet (Dec 9's came 9:34am). New listings + 118 Claude-written cards
   landed Dec 9; Claude on the plan answers again (bottom lines + offers drafted Dec 9 evening). **David Powell's $380,000 offer was
   never drafted**: his comment said "send an off at $380,000", the typo missed `verdict.OFFER_WORD_RE` and the rewriter refused the

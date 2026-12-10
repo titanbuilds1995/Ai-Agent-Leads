@@ -973,6 +973,9 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-10 ~4:15pm ET (Mac): pulled the do-not-contact override (2bb8e07; CLAUDE.md conflict, all entries kept). Tests: 523 passed.
+  Ran `make lift-dnc EMAIL=michael.fernandez026@gmail.com`: 1 do-not-contact row removed, override recorded, nothing sent. His $490,000
+  offer sits on his card in Needs Me: goes only when Rodrigo drags it to Approved.
 - 2026-12-10 ~4pm ET, RESUME HERE: **do-not-contact override built** (Decisions → He can lift a do-not-contact). 3 tests; suite passes
   except the same 3 + test_webhook. NOT live until the Mac pulls `claude/modest-bell-v17c1j`. **Michael Fernandez** (card
   1220623617204813, Needs Revision): DNC since his 11:02am "please stop wasting my clients and my time"; Rodrigo talked to him and dictated

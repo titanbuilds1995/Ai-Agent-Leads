@@ -944,12 +944,23 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   the photo look (which is API-only and had no credit, so it blocked every new card after the Dec 9 scrape). Renovated / good-shape
   houses will reach the board again: he skips them there. Turn both back on only when he says so. This supersedes "switched ON" in
   the two paragraphs on the photo condition check.
+- **A house comps against houses, a duplex against duplexes (Rodrigo, 2026-12-10: "some of the comps it's analyzing single family
+  homes with duplexes and multi family")**: the feed types many duplexes "single_family", and a sale with no type at all was let into
+  any set. `comps_engine.product()` now reads a sale typed a house as multi when its remarks say duplex / triplex / fourplex / "two
+  units" / "both units" (`says_multi`; "zoned for a duplex", "could be converted", "not a duplex" do not count) or its sub type says
+  so; an address with Apt / Unit / # is never a detached house. `select()` drops a sale that does not say what it is. Inside
+  multi-family the unit count is matched (duplex / 3-4 units / 5+; relaxed only when too few). Stored comps now keep type / sub type /
+  units. Not built: the MAO changes proposed the same day (resale off the typical sale, conservative ZIP share, sat-at-this-price cap).
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
 - (none)
 
 ## Current status
+- 2026-12-10 ~1pm ET, RESUME HERE: **comps no longer mix houses with duplexes / multi-family** (Decisions → A house comps against
+  houses). 1 test; suite passes except the same 3 + test_webhook. NOT run on real data: on the Mac pull
+  `claude/awesome-brown-8gc8xw`, `make comps-loop` re-values the board. Watch: how many ARVs move, houses left with too few comps
+  (grade drops to C / D), and multi-family cards. Cards keep the old numbers until redrawn. MAO proposal still waits on his answer.
 - 2026-12-10 ~noon ET: Rodrigo says the MAO on the Fresh Leads cards is wrong. Checked 6 cards from the Dec 9 batch: the
   arithmetic is right (MAO = resale x ZIP investor share - repairs - $15k fee); the INPUTS run high: resale is the fixed-up top end
   (2981 Somerset Rd: $581k, best nearby sale $530k), the ZIP share can be 80% (33018, 12 deals), repairs are $15-35/sf from the

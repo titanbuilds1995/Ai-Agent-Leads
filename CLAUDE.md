@@ -980,6 +980,13 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-09 ~7:30pm ET, RESUME HERE: **Michael Fernandez's offer still said "I'll say it plainly": the fix never reached the Mac.**
+  Three sessions built the offer-wording / whole-comment fixes on three side branches (`claude/stoic-bell-atdu2t`,
+  `claude/project-thread-rx0fir`, `claude/project-thread-ycuid4`); the Mac runs the default branch with none of them. All three are
+  now merged into `claude/stoic-bell-atdu2t` (`robot_cues` also runs `stock_phrases`; suite passes except the same 3 + test_webhook).
+  NOT live until the Mac merges that branch and pushes it to the default branch. By hand: Michael's card (1000 SW 136th Pl, outreach
+  #1484) rewritten conversational with his terms ($489,000, 12 day inspection, $5k escrow, no buyer's agent fee), Needs Me, not sent;
+  the Mac's database still has the old body (card text is what sends), picture is old.
 - 2026-12-09 ~4:45pm ET, RESUME HERE: **offers conversational + comments on offer cards acted on** (Decisions → Offers sound like a
   conversation). 1 test; suite passes except the same 3 + test_webhook. NOT live until the Mac pulls `claude/stoic-bell-atdu2t`; never
   run with the live writer (watch `logs/` for "offer email for … rejected": too many = ROBOT_RE too strict → template). By hand:

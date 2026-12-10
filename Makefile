@@ -23,6 +23,9 @@ check-replies:    ## every 15 min: read mailbox, act on replies, flush queued te
 report:           ## 7:00am: reports/YYYY-MM-DD.md + email
 	$(PY) -m titan.cli report
 
+lift-dnc:         ## lift an agent's do-not-contact after you talked to them: make lift-dnc EMAIL=agent@x.com (sends nothing)
+	$(PY) -m titan.cli lift-dnc "$(EMAIL)" --why "Rodrigo talked to them on the phone"
+
 eod-report:       ## the end-of-day report now (moves off Fresh Leads, deletes, calls, emails, the 25-a-day goal); 7pm ET on its own
 	$(PY) -m titan.cli end-of-day
 

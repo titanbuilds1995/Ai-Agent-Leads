@@ -952,12 +952,26 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   backup lane) and `verdict.offer_problems`; `strip_filler` cuts a detachable lead-in in `format_paragraphs`, the offer writer, the
   1031 reply and card-note drafts, and once more in `GmailClient.send` for every outside address. The two lines praising it were
   removed from the old style guide; rule in `docs/style/HUMAN_EMAIL.md`.
+- **He can lift a do-not-contact (Rodrigo, 2026-12-10, Michael Fernandez / 1000 SW 136th Pl: "this lead is in do not contact, I need
+  us to override this command, because I talked with him on the phone")**: `titan/contact_override.py`. His comment on the lead's card
+  ("override do not contact", "remove him from do not contact", "take her off DNC", "lift the stop") deletes the agent's
+  do-not-contact rows, reopens a STOPPED thread, records the override (table `contact_overrides` + `data/contact_overrides.json`,
+  gitignored) and posts one ✅ comment, card to Needs Me; the rest of the same comment (an offer at a price) is handled in the same
+  round. `GmailClient.send` lets an email through `told_us_to_stop` only when every stop came BEFORE his override: a new "stop" after
+  it stops them again. Nothing is sent by the override: the email still needs his drag to Approved. By hand on the Mac:
+  `make lift-dnc EMAIL=…`. This narrows Contact guard's "no override, ever" to: no override except his own, after a call.
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
 - (none)
 
 ## Current status
+- 2026-12-10 ~4pm ET, RESUME HERE: **do-not-contact override built** (Decisions → He can lift a do-not-contact). 3 tests; suite passes
+  except the same 3 + test_webhook. NOT live until the Mac pulls `claude/modest-bell-v17c1j`. **Michael Fernandez** (card
+  1220623617204813, Needs Revision): DNC since his 11:02am "please stop wasting my clients and my time"; Rodrigo talked to him and dictated
+  new terms at 3:05pm ET (cash, we pay 1.5% of the agent's commission, 7 day inspection, close in 20 days, $10k escrow), refused at 3:10pm
+  ("on do-not-contact"). The price in his dictation reads "49 offer": asked him whether that is $490,000. Next: Mac runs `make lift-dnc
+  EMAIL=michael.fernandez026@gmail.com`, then he comments the offer on the card.
 - 2026-12-10 ~2pm ET, RESUME HERE: **"I'll be straight with you" eliminated** (Decisions → Never announce honesty). 2 tests; suite
   passes except the same 3 + test_webhook. NOT live until the Mac pulls. Cristian Chavez's $475,000 offer card (2013 Washington Ave,
   Needs Me) still had it (drafted by the Mac at 1:48pm ET on old code): email rewritten by hand on the card (card text is what sends;

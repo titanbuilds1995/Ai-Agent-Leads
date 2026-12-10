@@ -1244,6 +1244,17 @@ def cmd_ladder(cfg, args):
     print(f"\nWhat the writer has learned from you: {knowledge_path(cfg)}")
 
 
+def cmd_lift_dnc(cfg, args):
+    """Rodrigo talked to the agent and lifts their do-not-contact (titan/contact_override.py). Sends nothing."""
+    from . import contact_override
+    conn = _open(cfg)
+    em = args.email.strip().lower()
+    agent = db.row_to_dict(conn.execute("SELECT * FROM agents WHERE lower(email)=?", (em,)).fetchone()) or {}
+    with db.tx(conn):
+        n = contact_override.lift(conn, agent.get("id"), em, agent.get("phone"), None, args.why or "lifted by hand")
+    print(f"do-not-contact lifted for {agent.get('name') or em}: {n} row(s) removed, stop override recorded. Nothing sent.")
+
+
 def cmd_test_email(cfg, args):
     """Send a [TEST] copy of one card's email (by outreach id) to an address, from Charles's Gmail. The agent gets nothing."""
     from .approvals import send_test_copy
@@ -1416,6 +1427,9 @@ def main(argv: list[str] | None = None) -> int:
     ap_ = sub.add_parser("approvals", help="Asana email approvals: rewrite from comments, send approved emails in the window")
     sub.add_parser("comments", help="read Rodrigo's card comments only (rewrites, numbers, offer drafts); sends nothing")
     ap_.add_argument("--jitter", type=int, default=0, help="wait a random 0..N seconds first, so send times vary")
+    ld = sub.add_parser("lift-dnc", help="lift an agent's do-not-contact after Rodrigo talked to them (sends nothing)")
+    ld.add_argument("email")
+    ld.add_argument("--why", default=None)
     te = sub.add_parser("test-email", help="send a [TEST] copy of one card's email to yourself (the agent gets nothing)")
     te.add_argument("outreach_id", type=int)
     te.add_argument("--to", default=None, help="defaults to REPORT_TO")
@@ -1482,7 +1496,7 @@ def main(argv: list[str] | None = None) -> int:
     from . import asana as asana_mod
     asana_mod.MOVE_LOG = cfg.root / "data" / "engine_moves.jsonl"   # the engine's own card moves, so the live board can tell his drags from ours
     {"init-db": cmd_init_db, "run-daily": cmd_run_daily, "check-replies": cmd_check_replies, "report": cmd_report, "status": cmd_status,
-     "install-cron": cmd_install_cron, "webhook": cmd_webhook, "gmail-auth": cmd_gmail_auth, "gmail-test": cmd_gmail_test, "doctor": cmd_doctor, "sync-dashboard": cmd_sync_dashboard, "live-board": cmd_live_board, "dashboard": cmd_dashboard, "mls-shortlist": cmd_mls_shortlist, "scrape-test": cmd_scrape_test, "approve-offer": cmd_approve_offer, "review-queue": cmd_review_queue, "offers": cmd_offers, "score-test": cmd_score_test, "approvals": cmd_approvals, "comments": cmd_comments, "ladder": cmd_ladder, "rewrite-pending": cmd_rewrite_pending, "test-email": cmd_test_email, "claude-login": cmd_claude_login, "comps-loop": cmd_comps_loop, "comps-vs-me": cmd_comps_vs_me, "learn-loop": cmd_learn_loop, "backup-lane": cmd_backup_lane, "clean-board": cmd_clean_board, "product-clean": cmd_product_clean, "condition-check": cmd_condition_check, "end-of-day": cmd_end_of_day, "catch-up": cmd_catch_up, "follow-ups": cmd_follow_ups, "commercial": cmd_commercial, "commercial-sheets": cmd_commercial_sheets, "buyer-brief": cmd_buyer_brief, "commercial-site": cmd_commercial_site, "commercial-blast": cmd_commercial_blast, "commercial-medical": cmd_commercial_medical, "commercial-deck": cmd_commercial_deck, "books-review": cmd_books_review, "om-strays": cmd_om_strays, "om-links": cmd_om_links, "deliverability": cmd_deliverability}[args.cmd](cfg, args)
+     "install-cron": cmd_install_cron, "webhook": cmd_webhook, "gmail-auth": cmd_gmail_auth, "gmail-test": cmd_gmail_test, "doctor": cmd_doctor, "sync-dashboard": cmd_sync_dashboard, "live-board": cmd_live_board, "dashboard": cmd_dashboard, "mls-shortlist": cmd_mls_shortlist, "scrape-test": cmd_scrape_test, "approve-offer": cmd_approve_offer, "review-queue": cmd_review_queue, "offers": cmd_offers, "score-test": cmd_score_test, "approvals": cmd_approvals, "comments": cmd_comments, "ladder": cmd_ladder, "rewrite-pending": cmd_rewrite_pending, "test-email": cmd_test_email, "lift-dnc": cmd_lift_dnc, "claude-login": cmd_claude_login, "comps-loop": cmd_comps_loop, "comps-vs-me": cmd_comps_vs_me, "learn-loop": cmd_learn_loop, "backup-lane": cmd_backup_lane, "clean-board": cmd_clean_board, "product-clean": cmd_product_clean, "condition-check": cmd_condition_check, "end-of-day": cmd_end_of_day, "catch-up": cmd_catch_up, "follow-ups": cmd_follow_ups, "commercial": cmd_commercial, "commercial-sheets": cmd_commercial_sheets, "buyer-brief": cmd_buyer_brief, "commercial-site": cmd_commercial_site, "commercial-blast": cmd_commercial_blast, "commercial-medical": cmd_commercial_medical, "commercial-deck": cmd_commercial_deck, "books-review": cmd_books_review, "om-strays": cmd_om_strays, "om-links": cmd_om_links, "deliverability": cmd_deliverability}[args.cmd](cfg, args)
     return 0
 
 

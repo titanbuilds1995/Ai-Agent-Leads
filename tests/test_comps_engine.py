@@ -302,3 +302,28 @@ def test_comps_fixes_2026_12_01():
     assert "YOU $300,000" in "\n".join(comps_loop.versus_lines(out))
     assert comps_loop.arv_test_words({"n": 12, "mdape": 9.0, "bias": 6.0}).count("HIGH") == 1
     assert comps_loop.arv_test_words({"n": 0}) == ""
+
+
+def test_a_house_is_never_comped_with_duplexes_and_a_duplex_never_with_houses(cfg):
+    # Rodrigo, 2026-12-10: "it's analyzing single family homes with duplexes and multi family"
+    assert ce.product({"property_type": "single_family", "remarks": "Great duplex, both units rented"}) == "multi"
+    assert ce.product({"property_type": "single_family", "remarks": "Two units on one lot, 2/1 each"}) == "multi"
+    assert ce.product({"property_type": "single_family", "sub_type": "duplex"}) == "multi"
+    assert ce.product({"property_type": "single_family", "address": "1085 NE 34th St Apt 3, Oakland Park, FL"}) == "attached"
+    for still_a_house in ("Lot is zoned for a duplex", "Could be converted to a duplex", "Not a duplex", "Duplex zoning", "Next to a duplex"):
+        assert ce.product({"property_type": "single_family", "remarks": still_a_house, "lot_sqft": 7500}) == "detached", still_a_house
+    house = {"street": "10 NW 1 St", "property_type": "single_family", "sqft": 1500, "beds": 3, "year_built": 1975, "lot_sqft": 7500,
+             "lat": 26.10, "lng": -80.20, "zip": "33321", "remarks": "Needs work"}
+    pool = [_sale(i, 400000 + i * 5000) for i in range(5)]
+    pool += [_sale(20, 650000, remarks="Duplex with both units rented"), _sale(21, 640000, ptype="multi_family"),
+             _sale(22, 630000, ptype=None), _sale(23, 620000, sub_type="triplex")]
+    sel = ce.select(house, pool, ce.params(cfg, "detached"))
+    assert {c["mls"] for c in sel["comps"]} == {f"F{i}" for i in range(5)}
+    reasons = [r for _, r in sel["dropped"]]
+    assert sum("different product (multi" in r for r in reasons) == 3 and any("does not say what kind" in r for r in reasons)
+    duplex = {**house, "property_type": "multi_family", "units": 2, "remarks": "Duplex"}
+    pool = [_sale(i, 500000 + i * 5000, ptype="multi_family", units=2) for i in range(4)]
+    pool += [_sale(30, 900000, ptype="multi_family", units=4), _sale(31, 880000, ptype="multi_family", remarks="Triplex, all three units rented"),
+             _sale(32, 450000)]
+    sel = ce.select(duplex, pool, ce.params(cfg, "multi"))
+    assert {c["mls"] for c in sel["comps"]} == {f"F{i}" for i in range(4)}

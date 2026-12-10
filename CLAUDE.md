@@ -952,13 +952,49 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   "look forward to hearing from you"), sells the offer ("a fair offer", "we believe this offer") or filler ("that said"). The refused
   draft goes back to the writer WITH the reasons (3 tries; it used to get the same prompt twice), then the fixed wording. A phrase he
   used himself in his comment stays. Offers only: first emails, replies and follow-ups keep their own checks (`compose.py`). Rule
-  and before / after: `docs/style/HUMAN_EMAIL.md` → "Offers: say the thing".
+  and before / after: `docs/style/HUMAN_EMAIL.md` → "Offers: say the thing". Runs next to `titan/filler.py` (Never announce honesty,
+  below): both checks apply to every drafted offer; `stock_phrases` is the wider list, for offers only.
+- **A house comps against houses, a duplex against duplexes (Rodrigo, 2026-12-10: "some of the comps it's analyzing single family
+  homes with duplexes and multi family")**: the feed types many duplexes "single_family", and a sale with no type at all was let into
+  any set. `comps_engine.product()` now reads a sale typed a house as multi when its remarks say duplex / triplex / fourplex / "two
+  units" / "both units" (`says_multi`; "zoned for a duplex", "could be converted", "not a duplex" do not count) or its sub type says
+  so; an address with Apt / Unit / # is never a detached house. `select()` drops a sale that does not say what it is. Inside
+  multi-family the unit count is matched (duplex / 3-4 units / 5+; relaxed only when too few). Stored comps now keep type / sub type /
+  units. Not built: the MAO changes proposed the same day (resale off the typical sale, conservative ZIP share, sat-at-this-price cap).
+- **Never announce honesty (Rodrigo, 2026-12-10: "our engine is still talking and saying things like: I'll be straight with you,
+  why have we not eliminated this way of communication already?")**: only the word "honestly" was banned, and the offer writer
+  and 1031 replies never ran the wording checks. Now `titan/filler.py`: `FILLER_RE` ("I'll be straight / honest / upfront /
+  transparent / clear with you", "to be honest / frank", "I'll level with you", "frankly", "candidly", "truth be told", "the truth
+  is", "not going to lie", "cut to the chase") rejects drafts through `tone_problems` (first emails, rewrites, replies, follow-ups,
+  backup lane) and `verdict.offer_problems`; `strip_filler` cuts a detachable lead-in in `format_paragraphs`, the offer writer, the
+  1031 reply and card-note drafts, and once more in `GmailClient.send` for every outside address. The two lines praising it were
+  removed from the old style guide; rule in `docs/style/HUMAN_EMAIL.md`.
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
 - (none)
 
 ## Current status
+- 2026-12-10 ~2:30pm ET (Mac): pulled "Never announce honesty" (2c2ed1a). Not a fast-forward: the Mac had 3 unpushed commits
+  (comps duplex fix + 2 status notes); merged, CLAUDE.md conflict kept both sides, pushed to the default branch (e594d02).
+  `make test`: 520 passed. `make doctor`: 8 ok / 1 warn / 1 fail (Anthropic API credit empty, known; Gmail as Charles ok).
+- 2026-12-10 ~2pm ET, RESUME HERE: **"I'll be straight with you" eliminated** (Decisions → Never announce honesty). 2 tests; suite
+  passes except the same 3 + test_webhook. NOT live until the Mac pulls. Cristian Chavez's $475,000 offer card (2013 Washington Ave,
+  Needs Me) still had it (drafted by the Mac at 1:48pm ET on old code): email rewritten by hand on the card (card text is what sends;
+  the Mac's DB still has the old body for outreach #2226). Not sent: he drags it to Approved.
+- 2026-12-10 ~1pm ET, RESUME HERE: **comps no longer mix houses with duplexes / multi-family** (Decisions → A house comps against
+  houses). 1 test; suite passes except the same 3 + test_webhook. NOT run on real data: on the Mac pull
+  `claude/awesome-brown-8gc8xw`, `make comps-loop` re-values the board. Watch: how many ARVs move, houses left with too few comps
+  (grade drops to C / D), and multi-family cards. Cards keep the old numbers until redrawn. MAO proposal still waits on his answer.
+- 2026-12-10 ~noon ET: Rodrigo says the MAO on the Fresh Leads cards is wrong. Checked 6 cards from the Dec 9 batch: the
+  arithmetic is right (MAO = resale x ZIP investor share - repairs - $15k fee); the INPUTS run high: resale is the fixed-up top end
+  (2981 Somerset Rd: $581k, best nearby sale $530k), the ZIP share can be 80% (33018, 12 deals), repairs are $15-35/sf from the
+  remarks, and nothing caps a house that sat (9053 NW 146th Ter: MAO 95% of asking after 93 days). **No code changed: waiting on
+  his answer** (which cards / what number he expected; proposed: typical-sale resale, conservative share, sat-at-this-price cap).
+- 2026-12-10 ~11:20am ET: Rodrigo asked if deals are still being analyzed (Fresh Leads feels low). Board read: Fresh Leads holds
+  ~117 cards, ALL from the Dec 9 afternoon batch; **no new card was created Dec 10 and no morning report came** although the engine is
+  alive (approvals rounds, sends). So today's 5:30am run-daily did not draft first emails: cause unknown from the cloud (suspects: the
+  run froze again on a lookup with no timeout, or the lock). Mac prompt given: check logs/cron.log + the lock, then run the outreach step.
 - 2026-12-10 ~7:30am ET: morning check. Today's report not in yet (Dec 9's came 9:34am). New listings + 118 Claude-written cards
   landed Dec 9; Claude on the plan answers again (bottom lines + offers drafted Dec 9 evening). **David Powell's $380,000 offer was
   never drafted**: his comment said "send an off at $380,000", the typo missed `verdict.OFFER_WORD_RE` and the rewriter refused the

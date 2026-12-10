@@ -41,6 +41,55 @@ ATTACHED_RE = re.compile(r"\b(town ?house|town ?home|villa|attached|end unit|cor
                          r"semi[- ]detached|patio home|cluster home|garden home)\b", re.I)
 SUBTYPE_ATTACHED = {"townhouse", "townhouses", "townhomes", "townhome", "villa", "duet", "attached"}
 SUBTYPE_CONDO = {"condo", "condos", "condominium", "coop", "co-op", "apartment"}
+SUBTYPE_MULTI = {"duplex", "triplex", "quadplex", "fourplex", "duplex_triplex", "multi_family", "multi-family", "multifamily"}
+# Rodrigo, 2026-12-10: "it's analyzing single family homes with duplexes and multi family". The feed types plenty of duplexes
+# "single_family"; the remarks and the address say what it is.
+_NUM = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9}
+MULTI_RE = re.compile(r"\b(duplex|triplex|tri[- ]plex|quadplex|quadruplex|fourplex|four[- ]plex|multi[- ]?family|"
+                      r"(two|three|four|five|six|[2-9])[- ]?(unit|units|apartments|separate units|rental units)\b|"
+                      r"(both|all (two|three|four|[2-4])) units|each unit|income[- ]producing (property|duplex|triplex))", re.I)
+# "zoned for a duplex", "could be converted to a duplex", "not a duplex", "next to a duplex": the house is still a house
+MULTI_NOT_RE = re.compile(r"\b(zon(ed|ing)|potential|possib\w+|convert\w*|could|can be|may be|allow\w*|build|future|not an?|no|next to|"
+                          r"like an?|permit\w* for|room for|option)\b[^.!?]{0,40}$", re.I)
+MULTI_AFTER_RE = re.compile(r"^\s*(zon(ed|ing)|potential|lot|possib\w+|conversion)\b", re.I)
+UNIT_ADDR_RE = re.compile(r"(\b(apt|unit|ste|suite)\.?\s*[#\w-]+|#\s*\w+)", re.I)
+
+
+def says_multi(remarks: str | None) -> int:
+    """How many units the remarks plainly say this is (2+), 0 when they do not. Zoning / potential / negations do not count."""
+    text = remarks or ""
+    for m in MULTI_RE.finditer(text):
+        if MULTI_NOT_RE.search(text[max(0, m.start() - 60):m.start()]) or MULTI_AFTER_RE.search(text[m.end():m.end() + 30]):
+            continue
+        w = m.group(1).lower().replace("-", " ")
+        if "duplex" in w or w.startswith("both"):
+            return 2
+        if "tri" in w:
+            return 3
+        if "quad" in w or "four" in w:
+            return 4
+        n = _NUM.get(w.split()[0]) or _NUM.get((re.search(r"(two|three|four|[2-4]) units", w) or [None, ""])[1])
+        return n or 2
+    return 0
+
+
+def unit_count(p: dict[str, Any]) -> int:
+    """Units in a multi-family (0 = unknown)."""
+    u = p.get("units") or 0
+    if u and u > 1:
+        return int(u)
+    st = sub_type(p)
+    if st == "duplex":
+        return 2
+    if st == "triplex":
+        return 3
+    if st in ("quadplex", "fourplex"):
+        return 4
+    return says_multi(p.get("remarks"))
+
+
+def unit_class(n: int) -> str | None:
+    return None if not n else "duplex" if n == 2 else "3-4 units" if n <= 4 else "5+ units"
 WATER_RE = re.compile(r"\b(water ?front|ocean ?front|ocean access|intracoastal|on the (water|canal|lake|bay|river)|canal ?front|"
                       r"lake ?front|bay ?front|river ?front|direct (ocean|water|bay|canal)|deep ?water|boat (dock|lift|slip)|dockage|"
                       r"private dock|no fixed bridges|wide water)\b", re.I)
@@ -123,13 +172,17 @@ def product(p: dict[str, Any]) -> str | None:
         return "mobile"
     if t == "condo" or st in SUBTYPE_CONDO:
         return "condo"
-    if t == "multi_family" or (p.get("units") or 0) > 1:
+    if t == "multi_family" or (p.get("units") or 0) > 1 or st in SUBTYPE_MULTI:
         return "multi"
     if t == "townhouse" or st in SUBTYPE_ATTACHED:
         return "attached"
     if t == "single_family":
+        if says_multi(remarks):
+            return "multi"             # typed a house, described as a duplex / triplex / "both units rented"
         if ATTACHED_RE.search(remarks):
             return "attached"
+        if UNIT_ADDR_RE.search(str(p.get("address") or p.get("street") or "").split(",")[0]):
+            return "attached"          # "1085 NE 34th St Apt 3" is a unit in a building, never a detached house
         lot = p.get("lot_sqft") or 0
         if (p.get("hoa") or 0) > 0 and 0 < lot < 3000:
             return "attached"          # an HOA fee on a tiny lot is a townhouse whatever the feed calls it (73 Ann Lee Ln)
@@ -284,6 +337,9 @@ def select(subject: dict[str, Any], candidates: Iterable[dict[str, Any]], prm: d
         if s_prod and c_prod and c_prod != s_prod:
             dropped.append((c, f"different product ({c_prod}, we are {s_prod})"))
             continue
+        if s_prod and not c_prod and prm.get("drop_unknown_product", True):
+            dropped.append((c, "the sale does not say what kind of property it is"))
+            continue
         if s_prod == "land":
             if not c.get("lot_sqft"):
                 dropped.append((c, "no lot size"))
@@ -312,7 +368,13 @@ def select(subject: dict[str, Any], candidates: Iterable[dict[str, Any]], prm: d
         c["flags"] = c_flags
         pool.append(c)
 
+    s_units = unit_class(unit_count(subject)) if s_prod == "multi" else None
+
     def strict_ok(c: dict[str, Any]) -> bool:
+        if s_units:
+            cu = unit_class(unit_count(c))
+            if cu and cu != s_units:
+                return False           # a duplex against duplexes, a fourplex against 3-4 units
         if s_sqft and c.get("sqft") and abs(c["sqft"] - s_sqft) / s_sqft > prm.get("sqft_tol_pct", 25) / 100:
             return False
         if s_beds and c.get("beds") and abs(c["beds"] - s_beds) > prm.get("beds_tol", 1):

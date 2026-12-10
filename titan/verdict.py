@@ -105,6 +105,8 @@ PHOTO_SCHEMA = {"type": "object",
 
 OFFER_SYSTEM = """You are {sender}, Junior Acquisitions Agent at {company}. Write the email that sends our written offer on a listing
 to its listing agent. Rodrigo Gayoso (acquisitions manager) approved the numbers and is copied. Plain text.
+Never announce honesty: no "I'll be straight with you", "I'll be honest with you", "to be frank", "I want to be upfront",
+"frankly" (Rodrigo, 2026-12-10). Just say the number and why.
 
 The shape (Rodrigo's model, the Lise offer):
 - Greeting alone on the first line ("Hey <first name>,").
@@ -582,6 +584,8 @@ def offer_problems(body: str, price: int, list_price: int | None, his_words: str
     out += [f"reads like a form, not a person: {x}" for x in form_letter(body) if "words" not in x]
     out += [f"stock phrase a person would not say (\"{x}\"): say the thing itself, do not announce it or dress it up"
             for x in stock_phrases(body, his_words)]
+    from .filler import filler_problems
+    out += filler_problems(body)          # Rodrigo, 2026-12-10: "I'll be straight with you" (the offer writer never checked it)
     words = len(text.split())
     if words < 60 or words > 200:
         out.append(f"length {words}")
@@ -639,7 +643,8 @@ def write_offer(cfg: Any, llm: Any, agent: dict[str, Any], p: dict[str, Any], v:
                 out = None
             if not out or not (out.get("body") or "").strip():
                 break
-            body = str(out["body"]).strip()
+            from .filler import strip_filler
+            body = strip_filler(str(out["body"]).strip())
             subject = re.sub(r"\$\s?[\d,]+k?", "", str(out.get("subject") or "")).strip() or f"Offer on {p['street']}"
             why = offer_problems(body, v["offer"], p.get("list_price"), instruction)
             if not why:

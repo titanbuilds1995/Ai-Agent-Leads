@@ -128,3 +128,14 @@ After:
     if there are any special assessments right now, or any coming up?
 
     Let me know what the seller thinks. I am happy to get on a call if that is easier.
+
+## Never announce that we are being honest (Rodrigo, 2026-12-10)
+
+"Our engine is still talking and saying things like: I'll be straight with you, why have we not eliminated this way of
+communication already?" No "I'll be straight with you", "I'll be honest with you", "to be honest", "to be frank", "I want to be
+upfront / transparent / clear", "I'll level with you", "frankly", "candidly", "truth be told", "the truth is", "not going to lie",
+"cut to the chase". A person who is being straight just says the thing.
+- Bad: "I'll be straight with you: at $400,000 the numbers don't work for us."
+- Good: "At $400,000 the numbers don't work. Our offer is $310,000."
+Checked in code (`titan/filler.py`) on every email Charles writes: first emails, rewrites, replies, follow-ups, offers, 1031 replies;
+the phrase is also cut out of any email before it is sent.

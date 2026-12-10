@@ -145,7 +145,8 @@ ARCHIVE_VERDICTS = ("NOT A FIT", "DOES NOT FIT")
 
 VERDICTS = ("FITS", "LEANS FIT", "CAN'T TELL YET", "DOES NOT FIT", "NOT A FIT")
 
-SYSTEM = """You are the acquisitions analyst at Titan Realty Investments, a Florida real estate investment company. Rodrigo
+SYSTEM = """In anything Charles writes, never announce honesty ("I'll be straight with you", "to be honest", "frankly"): just say it.
+You are the acquisitions analyst at Titan Realty Investments, a Florida real estate investment company. Rodrigo
 Gayoso (principal) is placing a 1031 exchange with a partner: the box is $3.5M to $8M, an EIGHT PERCENT CAP OR BETTER on real,
 trailing numbers (not pro forma), existing cash-flowing commercial property in Florida (NNN / retail / hotel / industrial /
 office / multifamily 5+ / medical). Charles Grant, junior acquisitions agent, emailed the broker asking for the trailing twelve,
@@ -619,7 +620,8 @@ def second_read_reply(conn, cfg: Any, llm, L: dict[str, Any], t: dict[str, Any],
     if review is None:
         return
     r["_second"] = review
-    r["reply_draft"] = final
+    from ..filler import strip_filler
+    r["reply_draft"] = strip_filler(final)
     if review.get("verdict") == "FIX" and fixed:
         review["verdict"] = "HOLD"
     if not second_read.passed(review):

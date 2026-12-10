@@ -27,3 +27,4 @@ data/learned_prefs.json
 reports/buyers/
 reports/activity.json
 data/engine_moves.jsonl
+data/contact_overrides.json

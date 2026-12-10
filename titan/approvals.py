@@ -319,6 +319,11 @@ def route_comment(conn, cfg: Any, asana: Asana, t: dict[str, Any], where: str, c
     to put in front of the rewrite (he asked to double-check one). None = plain rewrite."""
     from . import comment_router as cr
     from . import verdict
+    from . import contact_override       # Rodrigo, 2026-12-10 (Michael Fernandez): "override do not contact", he talked to them
+    try:
+        contact_override.handle(conn, asana, t["gid"], card, feedback, needs_me_section(cfg, asana))
+    except Exception as e:  # noqa: BLE001
+        log.warning("contact override on %s: %s", t.get("gid"), e)
     if verdict.offer_comment(conn, cfg, asana, llm, t["gid"], card, feedback):     # "offer 290k": his number, the offer email on this card
         n["offers_drafted"] = n.get("offers_drafted", 0) + 1
         return True
@@ -508,6 +513,11 @@ def lead_card_comment(conn, cfg: Any, asana: Asana, llm, t: dict[str, Any], wher
         ans["body"] = card["body"]            # what the card says is what sends (he may have edited the lines himself)
     text = " ".join(feedback)
     from . import verdict
+    from . import contact_override       # Rodrigo, 2026-12-10 (Michael Fernandez): "override do not contact", he talked to them
+    try:
+        contact_override.handle(conn, asana, gid, card, feedback, nm)
+    except Exception as e:  # noqa: BLE001
+        log.warning("contact override on %s: %s", gid, e)
     if verdict.offer_comment(conn, cfg, asana, llm, gid, card, feedback):     # "offer 290k": his number becomes the NEXT EMAIL here
         n["offers_drafted"] = n.get("offers_drafted", 0) + 1
         if reply:

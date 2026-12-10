@@ -27,6 +27,18 @@ class GmailUnavailable(Exception):
     pass
 
 
+def _after(m: dict[str, Any], iso_utc: str) -> bool:
+    """The message came in after this moment (unknown date = treated as after, so a stop is never missed)."""
+    from datetime import datetime, timezone
+    from email.utils import parsedate_to_datetime
+    try:
+        ts = m.get("internal_ts")
+        when = datetime.fromtimestamp(int(ts), tz=timezone.utc) if ts else parsedate_to_datetime(m.get("date") or "")
+        return when > datetime.fromisoformat(iso_utc)
+    except Exception:  # noqa: BLE001
+        return True
+
+
 class GmailClient:
     def __init__(self, oauth_json: str | Path, token_json: str | Path, sender: str, sender_name: str, interactive: bool = False):
         try:
@@ -128,6 +140,13 @@ class GmailClient:
                 log.warning("contact guard: could not read thread %s: %s", thread_id, e)
                 msgs = []
             stop = told_us_to_stop(msgs, self.sender.rpartition("@")[2])
+            if stop:
+                # Rodrigo, 2026-12-10 (Michael Fernandez): he talked to them and lifted the stop on the card. Only what they said
+                # BEFORE his override is covered; a new "stop" after it stops them again.
+                from ..contact_override import overridden_at
+                lifted = overridden_at(to)
+                if lifted and told_us_to_stop([m for m in msgs if _after(m, lifted)], self.sender.rpartition("@")[2]) is None:
+                    stop = None
             if stop:                               # 2026-11-18, Larry Starr: no override, ever
                 raise StopContact(f'They told us to stop contacting them ("{stop}"). Nothing is sent to them again.')
             reason = None if confirmed else hold_reason(msgs, self.sender.rpartition("@")[2], offer=is_offer(body))

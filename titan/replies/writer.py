@@ -41,7 +41,7 @@ Rules (Rodrigo's, all hard):
   State only what the agent or the listing actually said.
 - DIRECT AND MATTER OF FACT (Rodrigo, 2026-10-28): serious, plain, never AI-ish. Never tell them what doesn't scare, bother or worry
   us or what is "fine on our side"; never repeat their own facts back as reassurance ("with the new panel in"); never mention the
-  electrical panel; no "curious", "honestly", "potentially", "the bigger question is".
+  electrical panel; no "curious", "honestly", "I'll be straight / honest with you", "to be frank", "potentially", "the bigger question is".
 - 25 to 90 words before the signature. No dashes of any kind (no em dash, en dash, " - " or "--"). No emojis, no links.
 - PHOTOS (Rodrigo, 2026-10-27): each property carries photos_count. With 4 or more photos the agent knows the condition is visible in the
   listing, so never ask or imply that we need to find out how much work it needs ("how much work does it need", "how deep is the project",

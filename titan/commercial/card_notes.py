@@ -101,7 +101,8 @@ def write_email(cfg: Any, llm, t: dict[str, Any], listing: dict[str, Any], msgs:
         except Exception as e:  # noqa: BLE001
             log.warning("note reply %s: %s", t.get("listing_id"), e)
             out = None
-        email = ((out or {}).get("email") or "").strip()
+        from ..filler import strip_filler
+        email = strip_filler(((out or {}).get("email") or "").strip())
         if email:
             if "Charles Grant" not in email:
                 email += "\n\nBest regards,\n\n" + _signature(cfg)

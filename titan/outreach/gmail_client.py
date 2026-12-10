@@ -136,6 +136,9 @@ class GmailClient:
         # Rodrigo, 2026-11-12 (Eric Cederman): an email to an outside address that says a file is attached or signed, with
         # nothing attached, never leaves. No override: not "send it", not autopilot, not a fixed reply.
         if not _own_domain(to, self.sender):
+            # Rodrigo, 2026-12-10: "I'll be straight with you" and its family never leave, whoever wrote the draft (titan/filler.py)
+            from ..filler import strip_filler
+            body = strip_filler(body)
             from ..claims import UnbackedClaim, unbacked_claims
             bad = unbacked_claims(body, attachments)
             if bad:

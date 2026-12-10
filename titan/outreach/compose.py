@@ -53,7 +53,8 @@ def format_paragraphs(body: str) -> str:
     (at most 3 sentences each) separated by a blank line. The signature block is left untouched."""
     sig_at = body.find("\n\nBest regards,")
     main, sig = (body[:sig_at], body[sig_at:]) if sig_at >= 0 else (body, "")
-    main = main.strip()
+    from ..filler import strip_filler
+    main = strip_filler(main.strip()).strip()      # Rodrigo, 2026-12-10: no "I'll be straight with you" (titan/filler.py)
     m = GREETING_RE.match(main)
     if m:
         main = m.group(1) + ",\n\n" + main[m.end():].lstrip()
@@ -104,9 +105,10 @@ DIRECT_RE = re.compile(
 
 def tone_problems(body: str) -> list[str]:
     """Rodrigo, 2026-10-28: direct and matter of fact (DIRECT_RE). Checked on first emails, rewrites and replies."""
+    from ..filler import filler_problems
     m = DIRECT_RE.search(body.split("\n\nBest")[0])
     if not m:
-        return []
+        return filler_problems(body)      # Rodrigo, 2026-12-10: "I'll be straight with you" and its family
     return [f"not direct ('{m.group(0)}'). Rodrigo 2026-10-28: after the intro go straight to the question; never tell the agent "
             "what doesn't scare or bother us, never recite the listing's upgrades (new panel, new roof) back, no hedging or filler"]
 
@@ -289,7 +291,7 @@ Working rules for this call:
 - No price, offer, percentage, range, discount, "cash offer" or formula. Do not state any dollar figure. This is a conversation, not a negotiation.
 - Only if the input says may_say_close_to_asking is true may you say the asking price doesn't seem far from where you'd need to be. Otherwise never imply you are close on price.
 - One natural question an agent can answer easily (two at most). 40-90 words before the signature including the intro. Vary the opening naturally.
-- DIRECT AND MATTER OF FACT (Rodrigo, 2026-10-28: "it sounds very AI-ish"): after the intro line go straight into it, at most one short sentence of context that drives the question, then the question. Serious, plain, like a busy professional. NEVER tell the agent what doesn't scare, bother or worry us or what is "fine on our side" ("a 1949 house doesn't scare us", "the age by itself isn't an issue", "adding central AC is fine on our side"). NEVER recite the listing's upgrades or features back ("with the new electrical panel in", "the newer roof helps"); the agent wrote the listing. Don't mention the electrical panel at all. No hedging or filler: no "curious", "honestly", "potentially", "the bigger question is", "this could be close to something we'd pursue", "a good start for us". Good: "Hey Oscar,\n\nCharles with Titan Realty Investments. I saw your listing on NW 1st Ave.\n\nWas the extra bedroom and bath permitted? And how old is the roof?"
+- DIRECT AND MATTER OF FACT (Rodrigo, 2026-10-28: "it sounds very AI-ish"): after the intro line go straight into it, at most one short sentence of context that drives the question, then the question. Serious, plain, like a busy professional. NEVER tell the agent what doesn't scare, bother or worry us or what is "fine on our side" ("a 1949 house doesn't scare us", "the age by itself isn't an issue", "adding central AC is fine on our side"). NEVER recite the listing's upgrades or features back ("with the new electrical panel in", "the newer roof helps"); the agent wrote the listing. Don't mention the electrical panel at all. No hedging or filler: no "curious", "honestly", "I'll be straight / honest with you", "to be frank", "potentially", "the bigger question is", "this could be close to something we'd pursue", "a good start for us". Good: "Hey Oscar,\n\nCharles with Titan Realty Investments. I saw your listing on NW 1st Ave.\n\nWas the extra bedroom and bath permitted? And how old is the roof?"
 - LAYOUT (Rodrigo, 2026-10-26): greeting alone on the first line ("Hey Eugene,"), then a blank line, then short paragraphs of 1 to 3 sentences separated by blank lines; the question in its own paragraph. Never one block of text.
 - PLAIN INTRO (Rodrigo, 2026-10-26): "Charles with Titan Realty Investments. I saw your listing on <street>." Never "I'll keep this short", "stood out to me", "caught my eye" or "we're looking for properties in X and the surrounding area". Never claim anything about the photos (we have not seen them).
 - Write as {sender} in first person. Address the agent by first name.

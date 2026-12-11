@@ -967,12 +967,20 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   round. `GmailClient.send` lets an email through `told_us_to_stop` only when every stop came BEFORE his override: a new "stop" after
   it stops them again. Nothing is sent by the override: the email still needs his drag to Approved. By hand on the Mac:
   `make lift-dnc EMAIL=…`. This narrows Contact guard's "no override, ever" to: no override except his own, after a call.
+  **The board honors it too (2026-12-11: "we keep moving Michael Fernandez to closed")**: the lead board still read his old "stop" as
+  CLOSED and filed the card (Skip; warm board → Closed) every round. Now a stop older than his override gives status "Yours"
+  (`conversations._stop_lifted`): the card stays where he puts it, no offer-drafted move either, until the agent writes again.
 - Full list of build-time judgment calls: `DECISIONS.md`. Open items that need Rodrigo: `BLOCKERS.md`.
 
 ## Still open (ask once, then record the answer here)
 - (none)
 
 ## Current status
+- 2026-12-11 ~1pm ET, RESUME HERE: **Michael Fernandez kept going to Closed** (3x to Skip Dec 10, warm Closed today 12:32pm ET):
+  the lead board treated his Dec 10 "stop" as closed although the do-not-contact was lifted. Fixed (Decisions → He can lift a
+  do-not-contact, last lines); 1 test, the three touched test files pass. NOT live until the Mac pulls `claude/vibrant-brown-qn1ipr`;
+  the card was NOT moved back (Rodrigo drags it). Rodrigo sent the $490,000 offer (Dec 10 6:12pm ET) and the contract (Dec 11
+  11:52am ET) from his own email; Charles's $490k NEXT EMAIL on the card never went and should not go now.
 - 2026-12-11 ~7:25am ET: morning check. Report on time. Approved column empty; Rony Grobman's answer and Kenneth Ellman's offer went Dec 10.
   He skipped Sesta / Abad / Abdelmajid / Kopp (passed). Meshal Mories $360k offer drafted in Needs Me: says "close in 30 days" where he
   said 30 days after a 15-day inspection (flagged). David Powell still had no offer (card in Needs Revision): posted "offer 380k" on his

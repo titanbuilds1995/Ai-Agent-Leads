@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from titan import db
 from titan.approvals import BOT, parse_card, send_approved, sync_feedback
-from titan.conversations import ANSWERED, NO_ANSWER, STAND_START, lead_board
+from titan.conversations import ANSWERED, NO_ANSWER, STAND_START, lead_board, where_we_stand
 from titan.learning import (APPROVED_AS_IS, APPROVED_EDITED, AUTO, CONTROL_PREFIX, SKIPPED, autopilot_tick, build_knowledge,
                             knowledge_text, ladder, learn_tick, rate, record_decision)
 from titan.outreach.send import ensure_thread, log_message
@@ -159,6 +159,16 @@ def test_lead_board_moves_answered_cards_and_says_where_we_stand(loaded, cfg, tm
     assert "Status: Closed" in asana.tasks[g1]["notes"] and "Drafted answer" not in asana.tasks[g1]["notes"]
     assert any("moved to Skip" in c for c in asana.stories[g1])
     assert answered
+    # Rodrigo, 2026-12-11 (Michael Fernandez): a "stop" he lifted after a call no longer closes the lead; the card stays put
+    from titan import contact_override as co
+    monkeypatch.setattr(co, "OVERRIDES_FILE", tmp_path / "overrides.json")
+    log_message(loaded, t1, "in", "Please stop wasting my time.", external_id="x5", classification="STOP", confidence=0.9)
+    assert where_we_stand(loaded, a1)["kind"] == "CLOSED"
+    co.lift(loaded, a1, "lise@x.com", None, g1, "override do not contact")
+    loaded.execute("UPDATE contact_overrides SET created_at='2999-01-01T00:00:00+00:00'")
+    asana.move(g1, needs_me)
+    lead_board(loaded, cfg, asana)
+    assert where_we_stand(loaded, a1)["kind"] == "YOURS" and asana.where[g1] == needs_me
 
 
 def test_lead_card_shows_the_drafted_answer(loaded, cfg, tmp_path, monkeypatch):

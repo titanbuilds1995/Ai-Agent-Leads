@@ -143,6 +143,19 @@ def board_sections(cfg: Any, asana) -> tuple[str, str]:
     return sent, answered
 
 
+def _stop_lifted(conn, agent_id: int, cls: str, last_in_at: str | None) -> bool:
+    """Their last word was "stop" and Rodrigo lifted the do-not-contact AFTER it (contact_override). A new stop closes it again."""
+    if cls != "STOP":
+        return False
+    from .util import parse_iso
+    try:
+        row = conn.execute("SELECT MAX(created_at) FROM contact_overrides WHERE agent_id=?", (agent_id,)).fetchone()
+    except Exception:  # noqa: BLE001  (no override was ever recorded: the table does not exist yet)
+        return False
+    lifted, said = parse_iso(row[0] if row else None), parse_iso(last_in_at)
+    return bool(lifted and (said is None or lifted > said))
+
+
 def where_we_stand(conn, agent_id: int, pending_reply: bool = False) -> dict[str, Any] | None:
     """What Rodrigo needs to know about a lead, in a few fields (rendered by stand_lines / stand_html), or None when the
     agent has not really answered (bounces and auto-replies don't count)."""
@@ -159,7 +172,11 @@ def where_we_stand(conn, agent_id: int, pending_reply: bool = False) -> dict[str
     outs = [m for m in msgs if m["direction"] == "out"]
     first = (conn.execute("SELECT name FROM agents WHERE id=?", (agent_id,)).fetchone() or ["The agent"])[0] or "The agent"
     first = first.split()[0].title() if first.split() else "The agent"
-    if cls in ("NOT_INTERESTED", "SOLD_OR_PENDING", "STOP") or (last.get("state") or "") in ("CLOSED", "STOPPED"):
+    if _stop_lifted(conn, agent_id, cls, last_in.get("created_at")):
+        # Rodrigo, 2026-12-11 (Michael Fernandez: "we keep moving him to Closed"): he lifted the stop after a call, so the old
+        # "stop" no longer closes the lead; the card is his and stays where he puts it until the agent writes again
+        kind, status = "YOURS", f"Yours · you lifted the do-not-contact after talking to {first}. This card stays where you put it."
+    elif cls in ("NOT_INTERESTED", "SOLD_OR_PENDING", "STOP") or (last.get("state") or "") in ("CLOSED", "STOPPED"):
         kind, status = "CLOSED", f"Closed · {first} said {PLAIN.get(cls, 'the conversation is over')}. Nothing to do."
     elif last["direction"] == "out":
         kind, status = "WAITING", f"Waiting on {first} since {_when(last['created_at'])}."
@@ -394,14 +411,14 @@ def lead_board(conn, cfg: Any, asana) -> dict[str, int]:
             agent_oids = [o for o in pending if agent_id(o) == aid]
             agent_drafts = [d for o in agent_oids for d in drafts.get(o, [])]
             offer = next((d for d in agent_drafts if re.search(r"\$\s?\d{2,3},\d{3}", d[2]["body"])), None)
-            if offer and st["kind"] != "CLOSED":
+            if offer and st["kind"] not in ("CLOSED", "YOURS"):
                 price = re.search(r"\$\s?(\d{2,3},\d{3})", offer[2]["body"]).group(1)
                 if "Approved" in offer[0]:
                     st["kind"], st["status"] = "OFFER APPROVED", f"Offer approved (${price}) · goes out from Charles on the next run."
                 else:
                     st["kind"], st["status"] = "OFFER DRAFTED", (f"Offer drafted (${price}) · waiting for your approval in {offer[0]}. "
                                                                  f"Drag \"{offer[1]}\" to Approved to send it.")
-            elif ans and st["kind"] != "CLOSED" and re.search(r"\$\s?\d{2,3},\d{3}", ans["body"]):
+            elif ans and st["kind"] not in ("CLOSED", "YOURS") and re.search(r"\$\s?\d{2,3},\d{3}", ans["body"]):
                 price = re.search(r"\$\s?(\d{2,3},\d{3})", ans["body"]).group(1)
                 st["kind"], st["status"] = "OFFER DRAFTED", f"Offer drafted (${price}) · it is the NEXT EMAIL on this card. Drag this card to Approved to send it."
             # Rodrigo, 2026-10-26: "in the card I do not see the answer you drafted" — a legacy reply card's text is shown here too
@@ -438,7 +455,7 @@ def lead_board(conn, cfg: Any, asana) -> dict[str, int]:
                 target = nm
             elif st["kind"] == "WAITING":
                 target = sent
-            elif st["kind"] == "OFFER APPROVED":
+            elif st["kind"] in ("OFFER APPROVED", "YOURS"):
                 target = here             # sends on the next run; it then reads WAITING and goes to Sent
             elif st["kind"] == "CLOSED" and skip and not (hasattr(asana, "is_warm") and asana.is_warm(t["gid"])):
                 target = skip             # Rodrigo, 2026-11-02: a "no" never needs him; warm-board cards go to its Closed column

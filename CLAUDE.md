@@ -973,6 +973,11 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-11 ~7:25am ET: morning check. Report on time. Approved column empty; Rony Grobman's answer and Kenneth Ellman's offer went Dec 10.
+  He skipped Sesta / Abad / Abdelmajid / Kopp (passed). Meshal Mories $360k offer drafted in Needs Me: says "close in 30 days" where he
+  said 30 days after a 15-day inspection (flagged). David Powell still had no offer (card in Needs Revision): posted "offer 380k" on his
+  card. Flag: FRESH_DEAL ARVs run 1.5-1.7x asking while the internal range sits at the ask (new listings look comped high); builder
+  new construction, a Doral condo and land in HOT. Cards posted. No code change.
 - 2026-12-10 ~4:15pm ET (Mac): pulled the do-not-contact override (2bb8e07; CLAUDE.md conflict, all entries kept). Tests: 523 passed.
   Ran `make lift-dnc EMAIL=michael.fernandez026@gmail.com`: 1 do-not-contact row removed, override recorded, nothing sent. His $490,000
   offer sits on his card in Needs Me: goes only when Rodrigo drags it to Approved.

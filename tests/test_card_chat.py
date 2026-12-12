@@ -75,7 +75,8 @@ def test_input_on_a_lead_card_is_answered_kept_and_passed_to_the_drafted_answer(
     rgid = reply["gid"] if isinstance(reply, dict) else reply
     assert asana.tasks[rgid].get("completed")                                     # one card per lead: the reply card was folded in
     revise = [u for p, u in llm.calls if p == "revise_email"]
-    assert revise and "Working on it" in revise[0]["body"] and revise[0]["feedback"] == ["mention a 30 day close"]   # the answer on the lead card is rewritten
+    assert revise and "Working on it" in revise[0]["body"] and revise[0]["feedback"][0].startswith("I spoke with her")   # the answer on the lead card is rewritten from his WHOLE comment (2026-12-09)
+    assert len(revise[0]["feedback"]) == 2 and revise[0]["feedback"][1].endswith("mention a 30 day close")       # the summary rides along
 
 
 def test_claude_unreachable_holds_once_and_keeps_the_comment(loaded, cfg, tmp_path, monkeypatch):

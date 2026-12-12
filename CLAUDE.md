@@ -944,6 +944,15 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   the photo look (which is API-only and had no credit, so it blocked every new card after the Dec 9 scrape). Renovated / good-shape
   houses will reach the board again: he skips them there. Turn both back on only when he says so. This supersedes "switched ON" in
   the two paragraphs on the photo condition check.
+- **His whole comment is read (Rodrigo, 2026-12-09: comments on drafts were only partly used)**: two causes in `titan/approvals.py`.
+  (1) On a lead card the writer and the second reader got only the first reader's one-line summary of the change (`reply_change` from
+  `card_chat`), so every other point in his comment was lost; they now get his whole comment with the summary beside it
+  (`whole_instruction`, `AS_READ`). (2) `pending_feedback` treated ANY engine comment as the answer to his: a 📩 mirrored reply, 📤 Sent,
+  board clean-up / rule check / condition check, comps re-check or "Follow-ups stopped" note landing after his comment meant it was
+  never read, and of two comments in a row only the later one was. Those notices (`NOTICE_PREFIXES`) no longer use up a comment; one cut
+  off that way is picked up only when it is under 3 days old (`STRANDED_DAYS`), so an old "send it" does not wake up. Not changed: the
+  offer writer is still told to ignore the parts of a comment that are not about the email; a comment is still acted on at the next
+  5-minute pass, so a thought split over two comments minutes apart can be handled in two halves (a short wait is not built).
 - **A house comps against houses, a duplex against duplexes (Rodrigo, 2026-12-10: "some of the comps it's analyzing single family
   homes with duplexes and multi family")**: the feed types many duplexes "single_family", and a sale with no type at all was let into
   any set. `comps_engine.product()` now reads a sale typed a house as multi when its remarks say duplex / triplex / fourplex / "two
@@ -1017,6 +1026,10 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   landed Dec 9; Claude on the plan answers again (bottom lines + offers drafted Dec 9 evening). **David Powell's $380,000 offer was
   never drafted**: his comment said "send an off at $380,000", the typo missed `verdict.OFFER_WORD_RE` and the rewriter refused the
   price. Fixed (typos ofer / offr / "send an off" count; 1 test; suite passes). Seen: 7 Land cards in Fresh Leads. Cards posted.
+- 2026-12-09 ~4:30pm ET, RESUME HERE: **whole-comment fix built** (Decisions → His whole comment is read). 2 tests; suite passes
+  except the same 3 + test_webhook. Committed on `claude/project-thread-ycuid4`; NOT live until it is pushed, merged into the default
+  branch and the Mac pulls. Watch the first rewrite from a long comment on a lead card (every point in it), and any card whose
+  recent comment sat before a 📩 / 📤 line: it is read at the first pass after the pull.
 - 2026-12-09 ~3pm ET (Mac), RESUME HERE: Rodrigo saw no new leads on the board; cause was the photo gate (below). He did NOT add
   API credit (`make doctor`: Anthropic key "credit balance too low"). On his word the **photo gate and the daily photo check are OFF**
   (Decisions → Photo gate OFF). Ran `run-daily --steps outreach` by hand (paid key blanked, writer on the plan): new first-email cards

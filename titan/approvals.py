@@ -245,15 +245,41 @@ EMAIL_IN_TEXT_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 FAILED_PREFIX = "I couldn't rewrite this one automatically"
 
 
+# Engine comments that only REPORT something (an agent's reply mirrored, an email sent, a clean-up, a comps re-check). They are
+# not an answer to Rodrigo, so they never use up a comment of his. Before 2026-12-09 any engine comment did: a comment he wrote
+# minutes before one of these landed was never read, and when he wrote two in a row only the later one was ("it reads part of
+# what I say").
+NOTICE_PREFIXES = ("📩", "📤", "🔥", "Board clean-up", "Rule check:", "Condition check:", "Comps re-checked", "Follow-ups stopped")
+STRANDED_DAYS = 3      # a comment of his cut off by a notice is still read when it is this recent; older ones stay history
+
+
+def _is_notice(text: str) -> bool:
+    return text.startswith(BOT) and text[len(BOT):].lstrip().startswith(NOTICE_PREFIXES)
+
+
+def _recent(comment: dict[str, Any], days: int = STRANDED_DAYS) -> bool:
+    try:
+        made = datetime.fromisoformat(str(comment.get("created_at") or "").replace("Z", "+00:00"))
+    except ValueError:
+        return True
+    return now_utc() - made <= timedelta(days=days)
+
+
 def pending_feedback(asana: Asana, task_gid: str) -> tuple[list[str], list[dict[str, Any]]]:
-    """Rodrigo's comments since the engine's last comment on the card (the engine's own comments start with BOT).
-    "Couldn't rewrite" and "Held" comments do not count: the feedback stays pending until a rewrite actually lands."""
+    """Rodrigo's comments since the engine's last ANSWER on the card (the engine's own comments start with BOT).
+    "Couldn't rewrite" and "Held" comments do not count: the feedback stays pending until a rewrite actually lands.
+    Notices (NOTICE_PREFIXES) do not count either: every comment of his since the last real answer is read, whole and in order."""
     comments = asana.comments(task_gid)
     from .tidy import tidy_comments
     tidy_comments(asana, task_gid, comments)        # Rodrigo, 2026-11-02: superseded engine comments are removed as we pass
-    last_bot = max((i for i, c in enumerate(comments) if (c.get("text") or "").startswith(BOT)
-                    and not (c.get("text") or "").startswith((f"{BOT} {FAILED_PREFIX}", f"{BOT} Held:", f"{BOT} {PROMPT_PREFIX}"))), default=-1)
-    return [c["text"] for c in comments[last_bot + 1:] if (c.get("text") or "").strip() and not c["text"].startswith(BOT)], comments
+    texts = [(c.get("text") or "") for c in comments]
+    last_bot = max((i for i, x in enumerate(texts) if x.startswith(BOT) and not _is_notice(x)
+                    and not x.startswith((f"{BOT} {FAILED_PREFIX}", f"{BOT} Held:", f"{BOT} {PROMPT_PREFIX}"))), default=-1)
+    last_notice = max((i for i, x in enumerate(texts) if i > last_bot and _is_notice(x)), default=-1)
+    # a comment of his that sits before a notice was skipped by the old rule; it is picked up now, but only when it is fresh, so
+    # a weeks-old "send it" that was never acted on does not wake up the day this change goes live
+    return [x for i, x in enumerate(texts) if i > last_bot and x.strip() and not x.startswith(BOT)
+            and (i > last_notice or _recent(comments[i]))], comments
 
 
 def test_request(feedback: list[str], cfg: Any) -> str | None:
@@ -486,6 +512,14 @@ def _hold_reply(asana: Asana, reply: tuple[dict[str, Any], str], a: dict[str, An
         asana.comment(rt["gid"], f"Held: {why}. Nothing sends from Needs Revision; drag it to Approved again when you're ready.")
 
 
+AS_READ = "(The part of the comments above that changes the email, as the first reader understood it; where it and his own words differ, his words win:)"
+
+
+def whole_instruction(text: str, as_read: str = "") -> str:
+    """What the writer gets from his comment on a lead card: ALL of it, plus the first reader's summary when there is one."""
+    return f"{text}\n\n{AS_READ} {as_read}" if as_read else text
+
+
 HOLD_WORDS_RE = re.compile(r"\b(?:don'?t send|do not send|hold(?: it| this| off)?|wait|not yet|stop(?! (?:\w+ ){0,2}\w+ing\b)|pause|hold on)\b", re.I)
 
 
@@ -648,7 +682,11 @@ def lead_card_comment(conn, cfg: Any, asana: Asana, llm, t: dict[str, Any], wher
         if where != nm:
             asana.move(gid, nm)
         return
-    instruction = instruction or text
+    # Rodrigo, 2026-12-09 ("it reads part of my comment"): the writer used to get ONLY Claude's one-line summary of the change
+    # (reply_change), so every other point in his comment was lost. The writer and the second reader now get his whole comment,
+    # with the summary beside it.
+    as_read = instruction if instruction and _squash_text(instruction) != _squash_text(text) else ""
+    instruction = whole_instruction(text, as_read)
     if want == {"call"}:
         asana.comment(gid, "Lead marked hot and a call card is on your board for tomorrow. " + ("The NEXT EMAIL on this card is unchanged." if ans else "The email is unchanged."))
         if where != nm and not (ans and where == a["approved"]):
@@ -682,7 +720,7 @@ def lead_card_comment(conn, cfg: Any, asana: Asana, llm, t: dict[str, Any], wher
         if where == a["approved"]:
             answers.hold(conn, cfg, asana, card["outreach_id"], gid)     # never send what he is still changing
         draft_card = {**card, "body": ans["body"], "subject": card["subject"] if card["subject"].lower().startswith("re:") else answers.answer_subject(row, props)}
-        fb = [instruction] if instruction != text else feedback
+        fb = feedback + ([f"{AS_READ} {as_read}"] if as_read else [])
         out, problems = revise(conn, cfg, llm, draft_card, fb, props, is_reply=True)
         body = out["body"] if out and not problems else None
         second = None

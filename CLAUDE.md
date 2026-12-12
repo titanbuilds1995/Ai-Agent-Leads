@@ -973,6 +973,10 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
 - (none)
 
 ## Current status
+- 2026-12-12 ~7:20am ET: morning check. **No Saturday report yet.** Fri: ~90 new Fresh Leads cards 9:30am (scrape ran), sends
+  from 11:29am. David Powell's $380k offer drafted (Needs Me, second read agrees); Meshal's $360k still waiting. New answers: Karim
+  Samy (owner-agent, wants written offer + POF), Louis Sparks (card says 1bd, really 4/2 + 1/1), Ralph Harvey, Marilina (presenting
+  $390k: ack only, flagged not to send the drafted follow-up). Cards posted. No code change.
 - 2026-12-11 ~7:25am ET: morning check. Report on time. Approved column empty; Rony Grobman's answer and Kenneth Ellman's offer went Dec 10.
   He skipped Sesta / Abad / Abdelmajid / Kopp (passed). Meshal Mories $360k offer drafted in Needs Me: says "close in 30 days" where he
   said 30 days after a 15-day inspection (flagged). David Powell still had no offer (card in Needs Revision): posted "offer 380k" on his

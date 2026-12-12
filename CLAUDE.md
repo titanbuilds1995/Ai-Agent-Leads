@@ -944,6 +944,16 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   the photo look (which is API-only and had no credit, so it blocked every new card after the Dec 9 scrape). Renovated / good-shape
   houses will reach the board again: he skips them there. Turn both back on only when he says so. This supersedes "switched ON" in
   the two paragraphs on the photo condition check.
+- **Offers say the thing, no stock phrases (Rodrigo, 2026-12-09: offer emails still sounded robotic, with cues like "to say it
+  plainly")**: the offer writer's own instruction said "say plainly that it is under the asking price", and the model echoed it. The
+  prompt (`verdict.OFFER_SYSTEM`) now asks for the fact itself, the way he would say it on the phone, and names what never appears.
+  `verdict.STOCK_RE` / `stock_phrases()` inside `offer_problems` refuse a draft that announces itself ("to say it plainly", "to be
+  honest", "to be transparent", "frankly", "the reality is"), uses letter phrases ("I hope this finds you well", "don't hesitate",
+  "look forward to hearing from you"), sells the offer ("a fair offer", "we believe this offer") or filler ("that said"). The refused
+  draft goes back to the writer WITH the reasons (3 tries; it used to get the same prompt twice), then the fixed wording. A phrase he
+  used himself in his comment stays. Offers only: first emails, replies and follow-ups keep their own checks (`compose.py`). Rule
+  and before / after: `docs/style/HUMAN_EMAIL.md` → "Offers: say the thing". Runs next to `titan/filler.py` (Never announce honesty,
+  below): both checks apply to every drafted offer; `stock_phrases` is the wider list, for offers only.
 - **A house comps against houses, a duplex against duplexes (Rodrigo, 2026-12-10: "some of the comps it's analyzing single family
   homes with duplexes and multi family")**: the feed types many duplexes "single_family", and a sale with no type at all was let into
   any set. `comps_engine.product()` now reads a sale typed a house as multi when its remarks say duplex / triplex / fourplex / "two
@@ -1017,6 +1027,11 @@ Pipeline: ingest → score → value → rank → enrich → outreach drafts →
   landed Dec 9; Claude on the plan answers again (bottom lines + offers drafted Dec 9 evening). **David Powell's $380,000 offer was
   never drafted**: his comment said "send an off at $380,000", the typo missed `verdict.OFFER_WORD_RE` and the rewriter refused the
   price. Fixed (typos ofer / offr / "send an off" count; 1 test; suite passes). Seen: 7 Land cards in Fresh Leads. Cards posted.
+- 2026-12-09 ~4:30pm ET, RESUME HERE: **offer emails: stock-phrase filter + rewritten writer prompt** (Decisions → Offers say the
+  thing). 1 test; suite passes except the same 3 + test_webhook. NOT tried with the live writer (no Claude in the cloud): the first
+  real one is his next "numbers" / "offer N" comment after the Mac pulls `claude/project-thread-rx0fir` (or its PR is merged). Watch
+  `logs/` for "offer email for … rejected" (which phrase) and how often an offer card says it was written by the template. Offers
+  already drafted on cards are not rewritten.
 - 2026-12-09 ~3pm ET (Mac), RESUME HERE: Rodrigo saw no new leads on the board; cause was the photo gate (below). He did NOT add
   API credit (`make doctor`: Anthropic key "credit balance too low"). On his word the **photo gate and the daily photo check are OFF**
   (Decisions → Photo gate OFF). Ran `run-daily --steps outreach` by hand (paid key blanked, writer on the plan): new first-email cards

@@ -69,7 +69,8 @@ Return JSON:
   why that number, in the order a person would say it out loud.
 - offer_reason: one or two sentences Charles can write to the listing agent to explain a number below the asking price: what
   similar properties sold for (name one or two sales with their prices) and the work this one needs. Only facts from the data.
-  Never the words "we buy", "investors", "ARV", "assign" or our fee.
+  Never the words "we buy", "investors", "ARV", "assign" or our fee. Say it the way he would on the phone: start with the fact,
+  never with "to say it plainly", "to be honest", "frankly", "the reality is" or any sentence about how direct we are being.
 - verify: the 1 to 3 facts that would change the number most."""
 
 SCHEMA = {"type": "object",
@@ -113,16 +114,30 @@ The shape (Rodrigo's model, the Lise offer):
 - "Our offer:" on its own line, then the terms as bullet points, ONE TERM PER BULLET, exactly these lines, unchanged:
 {terms}
   Nothing else in the email is a list: no other bullets, no headings like "Offer summary", no checklist of documents.
-- One human paragraph that owns the number: say plainly that it is under the asking price and explain it with offer_reason (what
-  similar properties sold for, the work this one needs). Use only the facts given. Two to four sentences.
+- One paragraph about the number, the way you would say it to them on the phone. Start with the fact itself, never with a
+  sentence that announces it: "I know that is under the asking price." / "I know that is a good bit under where the seller is." Then
+  the reason from offer_reason, in your own everyday words (what similar properties sold for, the work this one needs). Use only
+  the facts given. Two to four short sentences.
 - One closing line: glad to get on a call if the seller wants to talk it through.
 - The signature block from the input, unchanged.
 
 Hard rules: the offer price appears once, exactly as given, and no other purchase price for this property. Nothing is attached and
 nothing is signed: never "attached", "enclosed", "contract", "please find". No dates and no deadline. Never "we buy", "investors",
-"wholesale", "assign", "ARV". Never mention photos. It must read like one person writing to another (Rodrigo, 2026-11-19: "it
-seems like an AI email ... it needs to look like somebody sent it, like it's talking to them"): never "I'm reaching out", "would like
-to submit", "contingent on a satisfactory review", never a checklist of documents; at most ONE question, the one that matters most.
+"wholesale", "assign", "ARV". Never mention photos.
+HOW IT HAS TO SOUND (Rodrigo, 2026-11-19: "it seems like an AI email ... it needs to look like somebody sent it, like it's talking to
+them"; 2026-12-09: it still sounded robotic, with cues like "to say it plainly"). You are talking to one agent you may end up on the
+phone with tomorrow. Short everyday sentences, contractions are fine ("that's", "we'd", "I'm").
+- Say the thing. Never announce that you are about to say it or how honest you are being: never "to say it plainly", "to put it
+  simply", "to be honest", "to be transparent", "I want to be upfront", "frankly", "candidly", "I'll get straight to the point",
+  "the reality is", "the bottom line is".
+- No letter phrases: never "I'm reaching out", "would like to submit", "contingent on a satisfactory review", "I hope this finds you
+  well", "please don't hesitate", "at your earliest convenience", "thank you for your time and consideration", "I look forward to
+  hearing from you", "rest assured", "kindly", "touch base", "circle back", "moving forward".
+- Don't sell the offer: never "a fair offer", "a strong offer", "a competitive offer", "we believe this offer", "this offer
+  represents", "win-win". The number and the reason speak for themselves.
+- No connecting filler: never "that said", "with that in mind", "it's worth noting", "as you know", "as mentioned".
+- Never a checklist of documents; at most ONE question, the one that matters most.
+If rejected is present, rejected_draft was refused for those reasons: write it again without them, do not swap in a similar phrase.
 If the thread shows they already answered us, open by thanking them for what they told us, never as if it were a first contact. No dashes of any kind, no emojis, no links, no "congrats". Complete sentences a
 person would say on the phone. 90 to 170 words before the signature.
 If rodrigo_instruction is present it is Rodrigo's own comment asking for this offer: say what he asks Charles to say, in his words
@@ -506,7 +521,48 @@ def form_letter(body: str) -> list[str]:
     return out
 
 
-def offer_problems(body: str, price: int, list_price: int | None) -> list[str]:
+# Rodrigo, 2026-12-09: offers still "sound robotic", with cues like "to say it plainly". A person says the thing; these are the
+# phrases that announce it, the letter formulas and the sales talk. Checked on every drafted offer (`offer_problems`); the
+# writer gets the phrase back on its retry. docs/style/HUMAN_EMAIL.md -> "Offers: say the thing".
+STOCK_RE = re.compile(
+    # announcing what you are about to say / how honest you are being
+    r"\bto (?:say|put|state) (?:it|this|that) (?:\w+ )?(?:plainly|simply|bluntly|directly|honestly|frankly|candidly|clearly|mildly|another way)\b|"
+    r"\b(?:plainly|simply|bluntly|frankly|honestly) (?:put|speaking|stated|said)\b|\bput (?:plainly|simply|bluntly)\b|"
+    r"\bto be (?:\w+ )?(?:honest|frank|candid|clear|transparent|upfront|up front|direct|straight|blunt|fair)\b|"
+    r"\b(?:I|we)(?:'ll| will| want(?:ed)? to|'d like to| would like to) be (?:\w+ )?(?:honest|frank|candid|clear|transparent|upfront|up front|direct|"
+    r"straight|straightforward|blunt)\b|\bin (?:the interest of|full) transparency\b|\bfull disclosure\b|\btranspar\w+\b|"
+    r"\b(?:frankly|candidly|admittedly|truthfully|honestly|plainly)\b|"
+    r"\bstraight to (?:it|the point)\b|\bcut to the chase\b|\bbeat(?:ing)? around the bush\b|\bwithout further ado\b|"
+    r"\bthe (?:reality|truth|fact|bottom line|short version|long and short) (?:of (?:it|the matter) )?is\b|\bhere'?s the thing\b|"
+    r"\blong story short\b|\bin short\b|\bat the end of the day\b|\bneedless to say\b|\bit goes without saying\b|"
+    # letter formulas
+    r"\bI hope (?:this|you|all)\b[^.\n]{0,40}\b(?:finds you|are (?:doing )?well|is well)\b|\bI trust (?:this|you)\b|"
+    r"\b(?:please )?(?:do not|don'?t) hesitate\b|\bfeel free to reach out\b|\bat your (?:earliest )?convenience\b|"
+    r"\bthank you for your (?:time|consideration)\b|\b(?:I|we) look forward to (?:hearing|your)\b|\brest assured\b|\bkindly\b|"
+    r"\btouch(?:ing)? base\b|\bcircl(?:e|ing) back\b|\b(?:moving|going) forward\b|\bas (?:you know|mentioned|previously (?:discussed|noted)|per)\b|"
+    r"\bI wanted to (?:reach out|take a moment)\b|\bI am writing to\b|\bplease be advised\b|\bfor your (?:review|consideration)\b|"
+    # connecting filler
+    r"\bthat (?:being )?said\b|\bwith that (?:in mind|said)\b|\bhaving said that\b|\bit(?:'s| is) (?:worth|important to) (?:noting|note|mentioning)\b|"
+    # selling the offer
+    r"\b(?:a |an |our )?(?:very |more than )?(?:fair|strong|solid|competitive|compelling|attractive|generous|reasonable)(?: and \w+)? offer\b|"
+    r"\b(?:we|I) (?:believe|feel|think|are confident)(?: that)? (?:this|our|the) (?:offer|number|price)\b|\bthis offer (?:represents|reflects)\b|"
+    r"\bwin[- ]win\b|\bmutually beneficial\b|\bsmooth(?: and \w+)? (?:transaction|closing|process)\b|\bhassle[- ]free\b|\bseamless\b", re.I)
+
+
+def stock_phrases(body: str, his_words: str | None = None) -> list[str]:
+    """The stock phrases in OUR words that make an offer read like a machine wrote it (signature left out). Empty = none.
+    A phrase Rodrigo himself used in the comment that asked for the offer (`his_words`) is his wording and is left alone."""
+    text = (body or "").split("\n\nBest regards")[0]
+    his = " ".join((his_words or "").lower().split())
+    seen: list[str] = []
+    for m in STOCK_RE.finditer(text):
+        w = " ".join(m.group(0).split())
+        if w.lower() not in [x.lower() for x in seen] and w.lower() not in his:
+            seen.append(w)
+    return seen
+
+
+def offer_problems(body: str, price: int, list_price: int | None, his_words: str | None = None) -> list[str]:
     from .claims import unbacked_claims
     from .outreach.compose import DASH_RE
     text = body.split("\n\nBest regards")[0]
@@ -526,6 +582,8 @@ def offer_problems(body: str, price: int, list_price: int | None) -> list[str]:
     if re.search(r"\b(we buy|we'?d buy|investors?|wholesal\w*|assign\w*|arv|congrat\w*|contract|photos?|pictures?)\b", text, re.I):
         out.append("a word the offer never uses (we buy / investor / assign / ARV / contract / congrats / photos)")
     out += [f"reads like a form, not a person: {x}" for x in form_letter(body) if "words" not in x]
+    out += [f"stock phrase a person would not say (\"{x}\"): say the thing itself, do not announce it or dress it up"
+            for x in stock_phrases(body, his_words)]
     from .filler import filler_problems
     out += filler_problems(body)          # Rodrigo, 2026-12-10: "I'll be straight with you" (the offer writer never checked it)
     words = len(text.split())
@@ -543,7 +601,10 @@ def template_offer(cfg: Any, agent: dict[str, Any], p: dict[str, Any], v: dict[s
     opening = (f"Thanks for the information on {p['street']}. We went through the numbers on our side and I am sending our offer over."
                if sent_before else
                f"{op['sender_name'].split()[0]} with {op['company']}. We went through the numbers on {p['street']} and I am sending our offer over.")
-    reason = clean_reason(v.get("offer_reason") or "", v["offer"]) or "It reflects what similar properties nearby have sold for and the work this one needs."
+    reason = clean_reason(v.get("offer_reason") or "", v["offer"])
+    if stock_phrases(reason):                # the fixed fallback never carries a phrase the checks refuse
+        reason = ""
+    reason = reason or "It reflects what similar properties nearby have sold for and the work this one needs."
     body = (f"Hey {first},\n\n{opening} I copied Rodrigo, our acquisitions manager, since he approved the numbers.\n\n"
             + "Our offer:\n\n" + "\n".join(offer_terms(cfg, v["offer"], p, over))
             + f"\n\nI know that is under the asking price. {reason}\n\nLet me know what the seller thinks. I am happy to get on a call "
@@ -554,7 +615,7 @@ def template_offer(cfg: Any, agent: dict[str, Any], p: dict[str, Any], v: dict[s
 def write_offer(cfg: Any, llm: Any, agent: dict[str, Any], p: dict[str, Any], v: dict[str, Any], sent_before: bool,
                 thread: list[dict[str, str]] | None = None, pushback: list[str] | None = None, previous: str | None = None,
                 instruction: str | None = None, over: dict[str, Any] | None = None) -> dict[str, str]:
-    """Claude writes it in the Lise shape; anything that fails the checks twice falls back to the fixed template."""
+    """Claude writes it in the Lise shape; a draft that fails the checks goes back with the reasons (3 tries), then the fixed template."""
     from .outreach.compose import signature
     from .util import first_name
     op = cfg["operator"]
@@ -572,9 +633,11 @@ def write_offer(cfg: Any, llm: Any, agent: dict[str, Any], p: dict[str, Any], v:
                        **({"rodrigo_instruction": instruction} if instruction else {}),
                        **({"pushback": pushback, "previous_draft": previous or ""} if pushback else {})}, ensure_ascii=False, default=str)
     if llm is not None and getattr(llm, "available", False):
-        for _ in range(2):
+        payload = json.loads(user)
+        for _ in range(3):                  # the writer is told WHY a draft was refused (it used to get the same prompt again)
             try:
-                out = llm.structured("offer_email", system, user, OFFER_SCHEMA, max_tokens=900)
+                out = llm.structured("offer_email", system, json.dumps(payload, ensure_ascii=False, default=str), OFFER_SCHEMA,
+                                     max_tokens=900)
             except Exception as e:  # noqa: BLE001
                 log.warning("offer email for %s: %s", p.get("street"), e)
                 out = None
@@ -583,8 +646,11 @@ def write_offer(cfg: Any, llm: Any, agent: dict[str, Any], p: dict[str, Any], v:
             from .filler import strip_filler
             body = strip_filler(str(out["body"]).strip())
             subject = re.sub(r"\$\s?[\d,]+k?", "", str(out.get("subject") or "")).strip() or f"Offer on {p['street']}"
-            if not offer_problems(body, v["offer"], p.get("list_price")):
+            why = offer_problems(body, v["offer"], p.get("list_price"), instruction)
+            if not why:
                 return {"subject": subject, "body": body, "writer": "claude"}
+            log.info("offer email for %s rejected: %s", p.get("street"), "; ".join(why))
+            payload.update({"rejected": why, "rejected_draft": body})
     return {**template_offer(cfg, agent, p, v, sent_before, over), "writer": "template"}
 
 
